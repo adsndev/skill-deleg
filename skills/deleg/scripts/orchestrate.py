@@ -489,7 +489,7 @@ def phase_prompt(flow, task):
         if i >= last:
             parts.append((flow.dir / h["file"]).read_text(encoding="utf-8").strip())
         else:
-            path = (flow.dir / h["file"]).relative_to(flow.store.project)
+            path = (flow.dir / h["file"]).relative_to(flow.store.project).as_posix()
             parts.append(f"# {h['phase']}: {h['outcome']}\n\n{h['summary']}\n\n(íntegra em {path})")
     notes = ""
     if any(r.get("phase") == phase["id"] for r in flow.runs()):

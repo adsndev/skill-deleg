@@ -5,6 +5,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -103,14 +104,22 @@ def communicate(proc, text, timeout=None):
     if not WINDOWS:
         return proc.communicate(text, timeout=timeout)
     end = None if timeout is None else time.monotonic() + timeout
-    while True:
-        left = 0.5 if end is None else max(0, min(0.5, end - time.monotonic()))
+    result = []
+
+    def work():
         try:
-            return proc.communicate(text, timeout=left)
-        except subprocess.TimeoutExpired:
-            if end is not None and time.monotonic() >= end:
-                raise
-            text = None  # já enviado
+            result.append((proc.communicate(text), None))
+        except Exception as e:
+            result.append((None, e))
+    threading.Thread(target=work, daemon=True).start()
+    while not result:
+        if end is not None and time.monotonic() >= end:
+            raise subprocess.TimeoutExpired(proc.args, timeout)
+        time.sleep(0.05)
+    out, error = result[0]
+    if error:
+        raise error
+    return out
 
 
 def claude_command():

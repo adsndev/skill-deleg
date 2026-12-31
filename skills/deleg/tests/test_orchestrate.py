@@ -21,6 +21,7 @@ import yaml  # noqa: E402  (o embutido: orchestrate.py acrescenta _vendor ao sys
 # Cada chamada consome um item de script.json e acrescenta uma linha a calls.jsonl.
 FAKE = """#!/usr/bin/env python3
 import json, sys, time
+sys.stdin.reconfigure(encoding="utf-8")
 prompt = sys.stdin.read()
 argv = sys.argv[1:]
 steps = json.load(open("script.json"))
@@ -69,9 +70,9 @@ CONFIG = {
 
 class T(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        # No Windows, um executor órfão ainda pode estar usando a pasta.
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         fake = self.root / "claude.py"
         fake.write_text(FAKE)
         self.store = task.Store(self.root)

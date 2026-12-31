@@ -25,9 +25,9 @@ LINUX = sys.platform.startswith("linux")
 
 class T(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        # No Windows, um executor órfão ainda pode estar usando a pasta.
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         env = mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.root / "state")})
         env.start()
         self.addCleanup(env.stop)
@@ -92,9 +92,8 @@ class T(unittest.TestCase):
         t = {x["task_id"][:3]: x for x in s["tasks"]}
         self.assertEqual({k: v["column"] for k, v in t.items()}, {
             "001": "done", "002": "todo", "003": "todo", "004": "needs_human", "005": "needs_human",
-            "006": "needs_human", "008": "inbox", "009": "needs_human", "010": "needs_human" if LINUX else "doing"})
-        self.assertEqual([k for k, v in t.items() if not v["attention"]],
-                         ["001", "002", "003"] + ([] if LINUX else ["010"]))
+            "006": "needs_human", "008": "inbox", "009": "needs_human", "010": "needs_human"})
+        self.assertEqual([k for k, v in t.items() if not v["attention"]], ["001", "002", "003"])
         self.assertEqual(t["005"]["attention"], "Conferência (failed): faltou X")
         self.assertEqual(t["006"]["attention"], "falta senha")
         self.assertEqual([x["task_id"] for x in s["invalid"]], ["007-bad"])

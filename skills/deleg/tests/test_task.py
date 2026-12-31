@@ -18,6 +18,7 @@ import compat  # noqa: E402  (task.py acrescenta a pasta ao sys.path)
 
 FAKE = """#!/usr/bin/env python3
 import json, os, sys, time
+sys.stdin.reconfigure(encoding="utf-8")
 open("args.json", "w").write(json.dumps({"argv": sys.argv[1:], "prompt": sys.stdin.read()}))
 mode = os.environ.get("FAKE", "done")
 if mode == "hang": time.sleep(60)
@@ -31,9 +32,9 @@ print(json.dumps({"type":"result","subtype":"success","is_error":False,"total_co
 
 class T(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        # No Windows, um executor órfão ainda pode estar usando a pasta.
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         fake = self.root / "claude.py"
         fake.write_text(FAKE)
         self.store = task.Store(self.root)

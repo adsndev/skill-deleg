@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,9 +19,9 @@ f = open(sys.argv[2], "a"); print(compat.try_lock(f), flush=True); sys.stdin.rea
 
 class T(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        # No Windows, um executor órfão ainda pode estar usando a pasta.
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def test_yaml_is_the_vendored_one(self):
         self.assertEqual(Path(orchestrate.yaml.__file__).parent, SCRIPTS / "_vendor/yaml")
@@ -38,19 +39,20 @@ class T(unittest.TestCase):
             self.assertTrue(compat.try_lock(f))
 
     def test_timeout_and_kill_group(self):
-        pid = self.root / "pid"
-        child = "import time; time.sleep(60)"
-        code = (f"import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', {child!r}]); "
-                f"open({str(pid)!r}, 'w').write(str(p.pid)); p.wait()")
+        beat = self.root / "beat"
+        child = f"import time\nwhile True: open({str(beat)!r}, 'a').write('x'); time.sleep(0.05)"
+        code = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
         p = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                              **compat.new_group())
         with self.assertRaises(subprocess.TimeoutExpired):
-            compat.communicate(p, "entrada", 2)
-        begin = time.monotonic()
+            compat.communicate(p, "entrada", 3)
         compat.kill_group(p)
-        p.communicate(timeout=10)  # só termina se o neto, que herdou a saída, também morreu
-        self.assertLess(time.monotonic() - begin, 20)
+        self.assertIsNotNone(p.poll())
+        size = beat.stat().st_size
+        self.assertGreater(size, 0)
+        time.sleep(0.5)
+        self.assertEqual(beat.stat().st_size, size, "o processo neto continua vivo")
 
     def test_claude_command(self):
         with mock.patch.dict(os.environ, {"DELEG_CLAUDE_BIN": "x.py"}):
