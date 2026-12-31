@@ -1,0 +1,110 @@
+# Orquestração de tasks: regras, fases e playbooks. É o padrão de todos os projetos.
+# Um orchestration.yaml na raiz de um projeto substitui este arquivo por inteiro, sem mesclar.
+# Não coloque aqui comandos de um projeto só (allowed_tools).
+# Depois de editar, valide com: python3 ~/.claude/skills/deleg/scripts/orchestrate.py check
+version: 1
+
+router: { tier: cheap }    # modelo que escolhe a regra
+
+# A primeira regra que se aplica vence. A última é o padrão, usada também em caso de dúvida.
+# Uma task pode se encaixar em mais de uma: deixe as de maior risco antes das mais baratas.
+orchestration:
+  - { when: "Só altera textos ou documentação, sem código", playbook: single }
+  - { when: "Mexe em autenticação, permissões, segredos ou dados sensíveis", playbook: code-security-review }
+  - { when: "Mudança de código pequena e localizada, de baixo risco", playbook: code-build }
+  - { when: "Qualquer outro caso", playbook: code-build-test-review }
+
+# ---------- Fases e playbooks ----------
+#
+# Precedência: defaults < phases < ajuste feito dentro do playbook.
+# Mapas (outcomes, returns) são mesclados por chave; os demais valores são substituídos.
+#
+# goto: next (próxima da lista) | pause (espera o usuário) | end (conclui o flow) | id de uma fase
+# Toda fase também devolve, sem precisar declarar: outcome, summary e question.
+
+tiers:
+  cheap:    { model: haiku,  max_budget_usd: 0.5 }   # orçamento por execução de fase
+  standard: { model: sonnet, max_budget_usd: 2 }
+  strong:   { model: opus,   max_budget_usd: 4 }
+
+defaults:
+  tier: standard
+  readOnly: true           # não altera o código do projeto; ainda pode rodar comandos permitidos
+  approval: false          # true = após "done", pausa até o usuário aprovar
+  allowed_tools: []        # somado ao allowed_tools da task, ex.: ["Bash(npm test *)"]
+  timeout_min: 20
+  max_visits: 3            # entradas na mesma fase; ao estourar, pausa
+  max_retries: 2           # repetições por erro técnico; ao estourar, pausa
+  outcomes:
+    done:        { goto: next,  when: "A fase foi concluída" }
+    failed:      { goto: pause, when: "Não foi possível concluir a fase" }
+    needs_input: { goto: pause, when: "Falta decisão, credencial ou permissão" }
+
+# Biblioteca de fases, reutilizáveis em qualquer playbook.
+phases:
+  code:
+    readOnly: false
+    instructions: >-
+      Implemente a task, incluindo os testes necessários.
+      Se uma fase anterior apontou problemas, corrija-os.
+    returns:
+      changes: O que mudou e em quais arquivos
+      decisions: Decisões tomadas e o motivo
+
+  build:
+    tier: cheap
+    instructions: Execute o build do projeto. Não corrija nada.
+    returns:
+      command: Comando executado
+      errors: Erros encontrados, com arquivo e linha
+    outcomes:
+      failed: { goto: code, when: "O build quebrou" }
+
+  test:
+    instructions: >-
+      Execute os testes e verifique cada critério de aceite da task.
+      Não corrija nada.
+    returns:
+      results: Critérios verificados e como
+      failures: Falhas e como reproduzi-las
+    outcomes:
+      failed: { goto: code, when: "Um teste ou critério de aceite falhou" }
+
+  review:
+    tier: strong
+    instructions: >-
+      Revise as mudanças em relação ao que a task pede.
+      Confira no código o que as fases anteriores afirmam.
+    returns:
+      issues: Problemas, com arquivo, linha e correção sugerida
+    outcomes:
+      changes_requested: { goto: code, when: "Há problema que impede a entrega" }
+
+# Cada item de phases é o id de uma fase ou um mapa com id e ajustes.
+playbooks:
+  single:                  # uma única execução
+    name: Single run
+    max_cost_usd: 2
+    phases: [code]
+
+  code-build:
+    name: Code and build
+    max_cost_usd: 4        # limite do flow inteiro
+    phases: [code, build]
+
+  code-build-test-review:
+    name: Code, build, test and review
+    max_cost_usd: 10
+    phases: [code, build, test, review]
+
+  # Exemplo de personalização sem criar fases novas na biblioteca.
+  code-security-review:
+    name: Code, security and approved review
+    max_cost_usd: 12
+    phases:
+      - code
+      - id: security
+        uses: review       # herda tudo de review e troca as instruções
+        instructions: Revise apenas a segurança das mudanças.
+      - id: review
+        approval: true

@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+:root { color-scheme: light dark;
+  --page: light-dark(#f5f5f5, #111); --surface: light-dark(#fff, #191919);
+  --text: light-dark(#191919, #efefef); --muted: light-dark(#666, #9c9c9c);
+  --line: light-dark(#e0e0e0, #333); --accent: light-dark(#257de0, #338ced);
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --t1: light-dark(#257de0, #338ced); --t2: light-dark(#f47230, #e76624);
+  --t3: light-dark(#00b894, #00a888); --t4: light-dark(#f2a600, #d28e05); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+main, header { max-width: 1440px; margin: auto; padding: 16px 24px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding-bottom: 0; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 28px 0 10px; }
+h3 { font-size: 13px; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: 12px; }
+#updated { margin-left: auto; }
+#error { color: var(--text); border-left: 4px solid var(--critical); background: var(--surface); padding: 8px 12px; margin-top: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.tile { padding: 12px 16px; }
+.tile b { display: block; font-size: 26px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.col > .card { margin-bottom: 8px; }
+.card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.card:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card strong { display: block; overflow-wrap: anywhere; }
+.card .muted { display: block; overflow-wrap: anywhere; }
+.why { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin: 6px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.badge { font-size: 12px; font-weight: 600; }
+.badge i { font-style: normal; margin-right: 4px; color: var(--c, var(--muted)); }
+dialog { width: min(820px, 94vw); max-height: 88vh; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); padding: 20px 24px; }
+dialog::backdrop { background: #0008; }
+.top { display: flex; gap: 16px; justify-content: space-between; align-items: start; }
+.top h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.top button { font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace; background: var(--page); padding: 12px; border-radius: 6px; margin: 8px 0; }
+.phases { margin: 8px 0; }
+.phases b { color: var(--accent); }
+nav, .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+nav { margin: 16px 0 4px; border-bottom: 1px solid var(--line); }
+nav button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; color: var(--muted); cursor: pointer; }
+nav button[aria-selected=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+.bar { margin: 16px 0 0; }
+.filter { font-size: 12px; color: var(--muted); }
+.filter select { font-size: 14px; color: var(--text); margin-left: 6px; max-width: 60vw; }
+.bar button, .bar select, .filter select { font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; cursor: pointer; }
+.bar button[aria-pressed=true] { border-color: var(--accent); font-weight: 600; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+tr:first-child > th { border-top: 0; font-size: 12px; color: var(--muted); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+td.wide { width: 34%; min-width: 180px; }
+td.warn { font-weight: 600; }
+.stack { display: flex; gap: 2px; height: 12px; min-width: 2px; }
+.stack i { min-width: 2px; background: var(--accent); }
+.stack i:last-child { border-radius: 0 4px 4px 0; }
+.stack i:hover { filter: brightness(1.15); }
+td .stack.thin { height: 4px; margin: 4px 0 0 auto; gap: 1px; }
+td .stack.thin i { min-width: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.link[aria-pressed=true] { font-weight: 600; text-decoration-style: solid; }
+.flow { padding: 12px 14px; border-top: 1px solid var(--line); }
+.flow:first-child { border-top: 0; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.step { border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+.step.now { border-color: var(--accent); font-weight: 600; }
+.mark { font-size: 12px; } .mark i { font-style: normal; font-weight: 700; margin-right: 4px; color: var(--c, var(--muted)); }
+#tip { position: fixed; z-index: 9; pointer-events: none; white-space: pre-line; max-width: 320px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px #0004; }
+.run { border-top: 1px solid var(--line); padding: 10px 0; }
+</style>
+</head>
+<body>
+<header><h1>Tasks</h1><label class="filter">Projeto <select id="projects"><option value="">Todos os projetos</option></select></label><span class="muted" id="path"></span><span class="muted" id="updated"></span></header>
+<main>
+  <div id="error" role="alert" hidden></div>
+  <section class="tiles" id="tiles" aria-label="Resumo"></section>
+  <nav role="tablist" aria-label="Visões">
+    <button role="tab" id="tab-board" aria-controls="view-board">Quadro</button>
+    <button role="tab" id="tab-usage" aria-controls="view-usage">Consumo</button>
+    <button role="tab" id="tab-flow" aria-controls="view-flow">Fluxo</button>
+  </nav>
+  <div id="view-board" role="tabpanel" aria-labelledby="tab-board">
+  <section id="attention" hidden><h2>Precisa de você</h2><div class="list" id="attention-list"></div></section>
+  <h2>Quadro</h2><section class="board" id="board"></section>
+  </div>
+  <div id="view-usage" role="tabpanel" aria-labelledby="tab-usage" hidden></div>
+  <div id="view-flow" role="tabpanel" aria-labelledby="tab-flow" hidden></div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="dialog" aria-labelledby="d-title">
+  <div class="top"><div><h2 id="d-title"></h2><span class="muted" id="d-id"></span></div><button id="close">Fechar</button></div>
+  <div id="d-body"></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const COLUMNS = { inbox: "Inbox", todo: "To do", doing: "Doing", needs_human: "Needs human", done: "Done" };
+const STATUS = { pending: ["○", "Pendente"], running: ["▶", "Executando", "accent"], review: ["◆", "Revisar", "warning"],
+  done: ["✓", "Concluída", "good"], failed: ["✕", "Falhou", "critical"], blocked: ["■", "Bloqueada", "serious"],
+  invalid: ["!", "Inválida", "critical"] };
+// Filtro de projeto: caminho, ou "" para todos. Fica no navegador, fora da URL.
+let project = localStorage.getItem("project") || "", labels = new Map();
+let lastBoard = "", lastDetail = "", clockOffset = 0;
+
+// Todo conteúdo das tasks entra por textContent, nunca como HTML.
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids.filter(k => k !== null && k !== undefined && k !== ""));
+  return e;
+}
+const usd = v => typeof v === "number" ? "US$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "custo desconhecido";
+const dur = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}h ${m}min` : m ? `${m}min ${s % 60}s` : `${s}s`; };
+const when = v => v ? new Date(v).toLocaleString("pt-BR") : "";
+function badge(status) {
+  const [icon, label, color] = STATUS[status] || ["?", String(status)];
+  const i = el("i", "", icon), b = el("span", "badge", i, label);
+  i.setAttribute("aria-hidden", "true");
+  if (color) b.style.setProperty("--c", `var(--${color})`);
+  return b;
+}
+function timer(start, base = 0) {  // start pode ter vários inícios, separados por vírgula
+  const s = el("span"); s.dataset.start = start; s.dataset.base = base; return s;
+}
+function tick() {
+  for (const e of document.querySelectorAll("[data-start]"))
+    e.textContent = dur(e.dataset.start.split(",").filter(Boolean).reduce((sum, start) =>
+      sum + (Date.now() + clockOffset - Date.parse(start)) / 1000, +(e.dataset.base || 0)));
+}
+const projectTag = t => project ? null : el("span", "muted", "Projeto: " + (labels.get(t.project) || t.project));
+function openTask(project, id) { history.pushState({ project, id }, ""); detail(); }
+function card(t, why) {
+  const b = el("button", "card", badge(t.error ? "invalid" : t.status), el("strong", "", t.title || t.task_id),
+    t.title ? el("span", "muted", t.task_id) : null, projectTag(t), why ? el("span", "why", why) : null);
+  b.dataset.key = (why ? "a:" : "b:") + t.project + "/" + t.task_id;
+  if (!t.error) {
+    const limit = t.flow ? ` · limite ${usd(t.flow.max_cost_usd)}` : t.playbook ? "" : ` · limite ${usd(t.max_budget_usd)} por execução`;
+    b.append(el("span", "muted", `${t.playbook || t.model} · ${usd(t.cost_usd)}${t.runs_with_unknown_cost ? " ou mais" : ""}${limit}`));
+    if (t.flow && ["running", "paused"].includes(t.flow.status)) b.append(el("span", "muted", `Fase ${t.flow.phase} (${t.flow.phases.indexOf(t.flow.phase) + 1} de ${t.flow.phases.length})`));
+    if (t.runs) b.append(el("span", "muted", `${t.runs} ${t.runs === 1 ? "execução" : "execuções"}${t.duration_s ? " · " + dur(t.duration_s) : ""}`));
+    if (t.waiting_on.length) b.append(el("span", "muted", "Aguarda: " + t.waiting_on.join(", ")));
+    if (t.started_at) b.append(el("span", "muted", "Em execução há ", timer(t.started_at)));
+  }
+  b.onclick = () => openTask(t.project, t.task_id);
+  return b;
+}
+function tile(label, value, note) { return el("div", "tile", el("span", "muted", label), el("b", "", value), note ? el("span", "muted", note) : null); }
+
+function agentNote(t) {
+  if (!t) return "";
+  const a = t.agent, limits = a ? [t.flow?.timeout_min && a.phase !== "route" ? `${t.flow.timeout_min} min` : "", a.max_budget_usd ? usd(a.max_budget_usd) : ""].filter(Boolean).join(" ou ") : "";
+  return [t.title || t.task_id, a?.phase ? phaseName(a.phase) : "", a?.model, limits ? "limite " + limits : ""].filter(Boolean).join(" · ");
+}
+
+function render(s) {
+  document.title = `${project ? labels.get(project) : "Todos os projetos"} · tasks`;
+  $("path").textContent = project;
+  $("updated").textContent = "Atualizado " + when(s.updated_at);
+  clockOffset = Date.parse(s.updated_at) - Date.now();
+  const key = JSON.stringify([project, [...labels], s.summary, s.tasks, s.invalid]);
+  if (key === lastBoard) return;
+  lastBoard = key;
+  const focused = document.activeElement?.dataset?.key;
+  const sum = s.summary, active = s.tasks.filter(t => t.status === "running"), running = active[0];
+  const attention = [...s.invalid.map(t => card(t, t.error)), ...s.tasks.filter(t => t.attention).map(t => card(t, t.attention))];
+  $("tiles").replaceChildren(
+    tile("Custo total", usd(sum.cost_usd), sum.runs_with_unknown_cost ? `⚠ Subestimado: ${sum.runs_with_unknown_cost} execução(ões) sem custo conhecido` : sum.removed_tasks ? `Inclui ${usd(sum.removed_cost_usd)} de ${sum.removed_tasks} task(s) removida(s)` : "Estimativa, sem a sessão orquestradora"),
+    tile("Concluídas", `${sum.done} de ${sum.total}`, s.invalid.length ? `mais ${s.invalid.length} com README ilegível` : ""),
+    tile("Precisam de você", attention.length, `${sum.review} em revisão · ${sum.blocked} bloqueadas · ${sum.failed} com falha`),
+    active.length > 1 ? tile("Agentes em execução", active.length, active.map(t => t.title || t.task_id).join(" · ")) : tile("Agente em execução", running ? (running.orphan ? "Interrompido?" : running.started_at ? timer(running.started_at) : "Sim") : "Nenhum", agentNote(running)));
+  $("attention").hidden = !attention.length;
+  $("attention-list").replaceChildren(...attention);
+  $("board").replaceChildren(...Object.entries(COLUMNS).map(([id, name]) => {
+    const items = s.tasks.filter(t => t.column === id);
+    return el("div", "col", el("h3", "", `${name} (${items.length})`), ...(items.length ? items.map(t => card(t)) : [el("span", "muted", "Nenhuma task")]));
+  }));
+  tick();
+  if (focused) [...document.querySelectorAll("[data-key]")].find(e => e.dataset.key === focused)?.focus();
+}
+
+const PAUSE = { input: "Espera uma resposta", approval: "Espera aprovação", max_visits: "Limite de passagens pela fase",
+  max_cost: "Limite de custo do playbook", budget: "Orçamento da fase esgotado", error: "Erro técnico", interrupted: "Interrompida" };
+const FLOW = { running: "Em andamento", paused: "Pausado", finished: "Concluído", aborted: "Abortado" };
+function flowDetail(d) {
+  const f = d.flow, route = [...d.runs].reverse().find(r => r.phase === "route" && r.playbook);
+  if (!f && !d.playbook) return [];
+  const out = [el("h2", "", "Playbook " + (f ? f.playbook : d.playbook))];
+  if (route && route.playbook === (f ? f.playbook : d.playbook)) out.push(el("div", "muted", `Regra: ${route.when} · ${route.reason}`));
+  if (!f) return [...out, el("div", "muted", "Ainda não iniciado.")];
+  const steps = f.phases.flatMap((p, i) => [i ? " → " : "", p === f.phase && f.status !== "finished" ? el("b", "", p) : p]);
+  out.push(el("div", "phases", ...steps, ` · ${FLOW[f.status] || f.status}`));
+  if (f.pause) out.push(el("div", "", el("strong", "", PAUSE[f.pause.kind] || f.pause.kind), el("pre", "", f.pause.reason)));
+  for (const h of [...f.history].reverse()) out.push(el("details", "run", el("summary", "", `${h.number} · ${h.phase === "user" ? "usuário" : h.phase}: ${h.outcome}`), el("pre", "", h.text)));
+  return out;
+}
+function renderDetail(d) {
+  const key = JSON.stringify(d);
+  if (key === lastDetail) return;
+  lastDetail = key;
+  $("d-title").textContent = d.title || d.task_id; $("d-id").textContent = d.task_id;
+  const runs = [...d.runs].reverse().map(r => {
+    const denied = r.permission_denials || [];
+    return el("div", "run", el("strong", "", `Execução ${r.run} · ${r.phase ? (r.phase === "route" ? "escolha do playbook" : r.phase) + " · " : ""}`), r.phase && r.status === "done" ? r.outcome || r.playbook : r.status === "done" ? "Executor alega conclusão" : badge(r.status || "invalid"),
+      el("div", "muted", r.status === "running" ? `${r.model} · iniciada em ${when(r.started_at)}` :
+        [r.model, usd(r.cost_usd), r.tokens ? num(total(r.tokens)) + " tokens" : "tokens desconhecidos", r.duration_s === undefined ? "" : dur(r.duration_s), when(r.finished_at)].filter(Boolean).join(" · ")),
+      r.session_id ? el("div", "muted", "Sessão: " + r.session_id) : null,
+      ...[r.error].filter(Boolean).map(x => el("pre", "", String(x))),
+      denied.length ? el("div", "", "Permissões negadas:", el("pre", "", denied.map(x => typeof x === "string" ? x : JSON.stringify(x)).join("\n"))) : null);
+  });
+  $("d-body").replaceChildren(d.error ? el("pre", "", d.error) : badge(d.status),
+    d.removed ? el("div", "muted", "A pasta desta task foi apagada: restam só as métricas.") : "",
+    d.allowed_tools?.length ? el("div", "muted", "Ferramentas permitidas: " + d.allowed_tools.join(", ")) : "",
+    ...(d.removed ? [] : [...flowDetail(d), el("h2", "", "README"), el("pre", "", d.readme)]), el("h2", "", "Execuções"), ...(runs.length ? runs : [el("span", "muted", "Ainda não executada.")]));
+}
+
+// ---------- Consumo e Fluxo ----------
+const TOKENS = { input: ["Entrada", "t1"], output: ["Saída", "t2"], cache_write: ["Escrita de cache", "t3"], cache_read: ["Leitura de cache", "t4"] };
+const total = t => Object.values(t).reduce((a, b) => a + b, 0);
+const num = v => v.toLocaleString("pt-BR", { notation: v >= 1e4 ? "compact" : "standard", maximumFractionDigits: 1 });
+const phaseName = p => p === "route" ? "escolha do playbook" : p || "execução única";
+const playbookName = p => p || "Sem playbook";
+const view = { tab: "board", by: "tokens", playbook: "*", phase: null, metrics: null };
+let lastMetrics = "";
+
+function combine(cells) {
+  const out = { tasks: new Set(), runs: 0, tokens: { input: 0, output: 0, cache_write: 0, cache_read: 0 }, unknown_tokens: 0, cost_usd: 0, unknown_cost: 0, returns: 0, skipped: 0, errors: 0, pauses: {}, paused_s: 0, paused_since: [] };
+  for (const c of cells) {
+    c.tasks.forEach(t => out.tasks.add(t));
+    for (const k of ["runs", "unknown_tokens", "cost_usd", "unknown_cost", "returns", "skipped", "errors", "paused_s"]) out[k] += c[k];
+    for (const k in out.tokens) out.tokens[k] += c.tokens[k];
+    for (const k in c.pauses) out.pauses[k] = (out.pauses[k] || 0) + c.pauses[k];
+    out.paused_since.push(...c.paused_since);
+  }
+  return out;
+}
+const groups = (list, key) => { const m = new Map(); for (const x of list) m.set(x[key], [...(m.get(x[key]) || []), x]); return m; };
+const amount = c => view.by === "cost" ? c.cost_usd : total(c.tokens);
+const tokenText = c => num(total(c.tokens)) + (c.unknown_tokens ? " ou mais" : "");
+const costText = c => usd(c.cost_usd) + (c.unknown_cost ? " ou mais" : "");
+const tipOf = c => [`${tokenText(c)} tokens · ${costText(c)}`, ...Object.entries(TOKENS).map(([k, [name]]) => `${name}: ${c.tokens[k].toLocaleString("pt-BR")}`),
+  `${c.runs} execuções`, c.unknown_tokens ? `${c.unknown_tokens} sem tokens conhecidos` : ""].filter(Boolean).join("\n");
+function tipped(e, text) { e.dataset.tip = text; e.tabIndex = 0; return e; }
+function stack(c, max) {
+  const box = tipped(el("div", "stack"), tipOf(c));
+  box.setAttribute("role", "img"); box.setAttribute("aria-label", tipOf(c).replaceAll("\n", ", "));
+  box.style.width = max ? `${100 * amount(c) / max}%` : "0";
+  if (view.by === "cost") box.append(el("i"));
+  else for (const [k, [, color]] of Object.entries(TOKENS)) if (c.tokens[k]) {
+    const i = el("i"); i.style.cssText = `flex: ${c.tokens[k]} 0 0; background: var(--${color})`; box.append(i);
+  }
+  if (view.by === "cost") box.firstChild.style.flex = "1";
+  return box;
+}
+function table(head, rows) {
+  const cells = (tag, row) => el("tr", "", ...row.map(c => c instanceof Element && c.matches("td") ? c : el(tag, "", c)));
+  const t = el("div", "scroll", el("table", "", cells("th", head), ...rows.map(r => cells("td", r))));
+  for (const th of t.querySelectorAll("th")) th.scope = "col";
+  return t;
+}
+function button(text, pressed, action, cls = "") {
+  const b = el("button", cls, text); b.dataset.key = "v:" + text;
+  b.setAttribute("aria-pressed", pressed); b.onclick = () => { action(); draw(); }; return b;
+}
+function taskLink(t) {
+  const b = el("button", "link", t.title + (t.removed ? " (removida)" : ""));
+  b.dataset.key = "t:" + t.project + "/" + t.task + (t.flow || ""); b.title = t.task;
+  b.onclick = () => openTask(t.project, t.task);
+  return project ? b : el("span", "", b, " ", projectTag(t));
+}
+const EMPTY = "Nenhuma execução registrada ainda. Os dados aparecem quando a primeira task rodar.";
+const badLines = m => m.bad_lines ? el("p", "muted", `⚠ ${m.bad_lines} linha(s) ilegível(is) em metrics.jsonl foram ignoradas.`) : null;
+
+function drawUsage(m) {
+  if (!m.cells.some(c => c.runs)) return [el("p", "muted", EMPTY)];
+  const byAmount = (a, b) => amount(b[1]) - amount(a[1]);
+  const ran = m.cells.filter(c => c.runs);
+  const books = [...groups(ran, "playbook")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
+  const phases = [...groups(ran, "phase")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
+  const tasks = m.tasks.map(t => [t, t]).sort(byAmount).slice(0, 10);
+  const maxBook = Math.max(...books.map(b => amount(b[1]))), maxTask = Math.max(...tasks.map(t => amount(t[1]))), maxCell = Math.max(...ran.map(amount));
+  const wide = c => el("td", "wide", c), text = view.by === "cost" ? costText : tokenText;
+  const legend = view.by === "cost" ? null : el("div", "legend", ...Object.values(TOKENS).map(([name, color]) => { const i = el("i"); i.style.background = `var(--${color})`; return el("span", "", i, name); }));
+  return [
+    el("div", "bar", el("span", "muted", "Comparar por"), button("Tokens", view.by === "tokens", () => view.by = "tokens"), button("Custo", view.by === "cost", () => view.by = "cost")),
+    el("h2", "", "Por playbook"), legend,
+    table(["Playbook", "Tasks", "", "Tokens", "Custo", "Custo médio por task"], books.map(([k, c]) => [playbookName(k), c.tasks.size, wide(stack(c, maxBook)), tokenText(c), costText(c), usd(c.cost_usd / c.tasks.size)])),
+    el("h2", "", `Por fase e playbook (${view.by === "cost" ? "custo" : "tokens"})`),
+    table(["Fase", ...books.map(([k]) => playbookName(k)), "Total"], phases.map(([p, sum]) => [phaseName(p), ...books.map(([k]) => {
+      const c = ran.find(c => c.phase === p && c.playbook === k);
+      if (!c) return "–";
+      const bar = stack(c, maxCell); bar.classList.add("thin");
+      return el("td", "", text(c), bar);
+    }), text(sum)])),
+    el("h2", "", "Tasks que mais consumiram"),
+    table(["Task", "Execuções", "", "Tokens", "Custo"], tasks.map(([t]) => [taskLink(t), t.runs, wide(stack(t, maxTask)), tokenText(t), costText(t)])),
+    el("p", "muted", "Leitura de cache costuma dominar o total de tokens, mas custa bem menos: compare também por custo. Não inclui a sessão orquestradora."), badLines(m)];
+}
+
+function mark(icon, text, color, tip) {
+  const i = el("i", "", icon), s = el("span", "mark", i, text); i.setAttribute("aria-hidden", "true");
+  if (color) s.style.setProperty("--c", `var(--${color})`);
+  return tip ? tipped(s, tip) : s;
+}
+function steps(f) {
+  const out = []; let linked = true;
+  for (const i of f.items) {
+    if (i.type === "run") {
+      if (!linked) out.push(mark("→", ""));
+      const running = i.status === "running";
+      out.push(tipped(el("span", "step" + (running ? " now" : ""), phaseName(i.phase), i.status === "failed" ? " ✕" : ""),
+        [`Execução ${i.run} · ${i.model}`, running ? "Em execução" : i.status === "failed" ? "Falhou: " + (i.error_kind || "erro") : "Resultado: " + (i.outcome || "concluída"),
+          running ? "" : `${i.tokens ? num(total(i.tokens)) : "?"} tokens · ${usd(i.cost_usd)} · ${dur(i.duration_s)}`].filter(Boolean).join("\n")));
+      linked = false;
+    } else if (i.type === "move" && i.kind !== "advance") {
+      const who = i.by === "user" ? " (você)" : "";
+      if (i.kind === "return") out.push(mark("↩", `volta a ${i.to}${who}`, "serious", `${i.from} → ${i.to}` + (i.outcome ? `\nResultado: ${i.outcome}` : "")));
+      if (i.kind === "skip") out.push(mark("⇥", `pula ${(i.skipped || []).join(", ")}${who}`, "warning", `${i.from} → ${i.to === "end" ? "fim" : i.to}`));
+      if (i.kind === "retry") out.push(mark("↻", "nova tentativa", "critical", "Erro: " + i.outcome));
+      linked = true;
+    } else if (i.type === "pause") {
+      const open = !i.until && !f.removed;
+      const s = mark("■", (PAUSE[i.kind] || i.kind) + " · ", open ? "critical" : "", `Pausa em ${i.phase}, ${when(i.at)}`);
+      s.append(open ? timer(i.at) : i.until ? dur((Date.parse(i.until) - Date.parse(i.at)) / 1000) : "fim desconhecido"); out.push(s);
+    } else if (i.type === "finish") out.push(mark("✓", "concluído", "good"));
+    else if (i.type === "abort") out.push(mark("✕", "abortado (você)", "critical"));
+  }
+  return out;
+}
+function drawFlow(m) {
+  if (!m.flows.length) return [el("p", "muted", "Nenhum playbook foi executado ainda.")];
+  const names = [...new Set(m.cells.map(c => c.playbook).filter(Boolean))].sort();
+  if (!names.includes(view.playbook)) view.playbook = "*";
+  const select = el("select", "", ...["*", ...names].map(n => { const o = el("option", "", n === "*" ? "Todos os playbooks" : n); o.value = n; o.selected = n === view.playbook; return o; }));
+  select.dataset.key = "select"; select.setAttribute("aria-label", "Playbook");
+  select.onchange = () => { view.playbook = select.value; view.phase = null; draw(); };
+  const scope = m.cells.filter(c => c.playbook && c.phase !== "route" && (view.playbook === "*" || c.playbook === view.playbook));
+  const rows = [...groups(scope, "phase")].map(([k, v]) => [k, combine(v)]);
+  const parked = c => c.paused_since.length ? timer(c.paused_since.join(","), c.paused_s) : c.paused_s ? dur(c.paused_s) : "–";
+  const trouble = c => c.returns + c.skipped + c.errors + total(c.pauses);
+  rows.sort((a, b) => trouble(b[1]) - trouble(a[1]));
+  const count = v => v ? el("td", "warn", v) : "–";
+  const relevant = f => !view.phase || f.items.some(i => i.type === "move" && (i.kind === "return" || i.kind === "retry") && i.from === view.phase
+    || i.type === "move" && (i.skipped || []).includes(view.phase) || i.type === "pause" && i.phase === view.phase
+    || i.type === "run" && i.phase === view.phase && i.status === "failed");
+  const flows = m.flows.filter(f => (view.playbook === "*" || f.playbook === view.playbook) && relevant(f)), shown = flows.slice(0, 50);
+  return [
+    el("div", "bar", select, view.phase ? button("Limpar filtro da fase " + view.phase, false, () => view.phase = null) : null),
+    el("h2", "", "Onde o fluxo trava, volta ou pula"),
+    table(["Fase", "Execuções", "Voltas causadas", "Vezes pulada", "Erros", "Pausas", "Agora parada", "Tempo parado"], rows.map(([p, c]) => {
+      const pauses = el("td", total(c.pauses) ? "warn" : "", total(c.pauses) || "–");
+      if (total(c.pauses)) tipped(pauses, Object.entries(c.pauses).map(([k, n]) => `${PAUSE[k] || k}: ${n}`).join("\n"));
+      return [button(p, view.phase === p, () => view.phase = view.phase === p ? null : p, "link"), c.runs, count(c.returns), count(c.skipped), count(c.errors), pauses, count(c.paused_since.length), parked(c)];
+    })),
+    el("p", "muted", "Clique em uma fase para ver só os flows em que ela causou uma volta, foi pulada, falhou ou pausou."),
+    el("h2", "", `Linha do tempo (${flows.length}${shown.length < flows.length ? ", exibindo as 50 mais recentes" : ""})`),
+    m.total_flows > m.flows.length ? el("p", "muted", `Considera os ${m.flows.length} flows mais recentes, de ${m.total_flows}. A tabela acima cobre todos.`) : null,
+    shown.length ? el("div", "scroll", ...shown.map(f => el("div", "flow", taskLink(f), el("span", "muted", `  ${f.playbook}${f.flow > 1 ? ` · ${f.flow}º flow` : ""}`), el("div", "steps", ...steps(f))))) : el("p", "muted", "Nenhum flow com esse filtro."), badLines(m)];
+}
+function draw() {
+  for (const tab of ["board", "usage", "flow"]) {
+    $("view-" + tab).hidden = tab !== view.tab;
+    $("tab-" + tab).setAttribute("aria-selected", tab === view.tab); $("tab-" + tab).tabIndex = tab === view.tab ? 0 : -1;
+  }
+  $("tip").hidden = true;
+  if (view.tab === "board" || !view.metrics) return;
+  const focused = document.activeElement?.dataset?.key, root = $("view-" + view.tab);
+  root.replaceChildren(...(view.tab === "usage" ? drawUsage : drawFlow)(view.metrics).filter(Boolean));
+  tick();
+  if (focused) [...root.querySelectorAll("[data-key]")].find(e => e.dataset.key === focused)?.focus();
+}
+async function loadMetrics() {
+  if (view.tab === "board") return;
+  const asked = project, m = await get("/api/metrics" + query(asked)), key = JSON.stringify(m);
+  if (asked !== project || key === lastMetrics) return;
+  lastMetrics = key; view.metrics = m; draw();
+}
+function show(tab) { view.tab = tab; draw(); loadMetrics().catch(() => {}); }  // o loop mostra o erro
+for (const tab of ["board", "usage", "flow"]) $("tab-" + tab).onclick = () => show(tab);
+document.querySelector("nav").onkeydown = e => {
+  const tabs = ["board", "usage", "flow"], step = { ArrowRight: 1, ArrowLeft: 2 }[e.key];
+  if (step) { show(tabs[(tabs.indexOf(view.tab) + step) % 3]); $("tab-" + view.tab).focus(); }
+};
+function tip(e) {
+  const t = e.target.closest?.("[data-tip]"), box = $("tip");
+  box.hidden = !t;
+  if (!t) return;
+  box.textContent = t.dataset.tip;
+  const r = t.getBoundingClientRect(), x = e.clientX || r.left, y = e.clientX ? e.clientY : r.bottom;
+  box.style.left = Math.max(4, Math.min(x + 12, innerWidth - box.offsetWidth - 8)) + "px";
+  box.style.top = (y + 16 + box.offsetHeight > innerHeight ? y - box.offsetHeight - 10 : y + 16) + "px";
+}
+addEventListener("pointermove", tip); addEventListener("focusin", tip);
+
+async function get(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000) }), data = await r.json();
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+const query = path => path ? "?project=" + encodeURIComponent(path) : "";
+let lastProjects = "";
+async function loadProjects() {
+  const { projects } = await get("/api/projects"), key = JSON.stringify(projects);
+  if (key === lastProjects) return;  // recriar as opções fecharia a lista aberta
+  lastProjects = key;
+  labels = new Map(projects.map(p => [p.path, projects.some(q => q !== p && q.name === p.name) ? `${p.name} (${p.path})` : p.name]));
+  $("projects").replaceChildren(...[["", "Todos os projetos"], ...labels].map(([path, name]) => { const o = el("option", "", name); o.value = path; return o; }));
+  if (!labels.has(project)) project = "";  // o projeto filtrado sumiu
+  $("projects").value = project;
+}
+$("projects").onchange = e => {
+  project = e.target.value; localStorage.setItem("project", project);
+  Object.assign(view, { metrics: null, playbook: "*", phase: null }); lastMetrics = "";
+  $("view-usage").replaceChildren(); $("view-flow").replaceChildren();
+  refresh();
+};
+async function detail() {
+  const open = history.state, dlg = $("dialog");  // a task aberta também fica fora da URL
+  if (!open) { if (dlg.open) dlg.close(); return; }
+  const same = () => history.state?.id === open.id && history.state.project === open.project;
+  try {
+    const d = await get("/api/tasks/" + encodeURIComponent(open.id) + query(open.project));
+    if (!same()) return;
+    renderDetail(d);
+  } catch (e) {
+    if (!same()) return;
+    lastDetail = ""; $("d-title").textContent = "Não foi possível abrir a task"; $("d-id").textContent = "";
+    $("d-body").replaceChildren(el("pre", "", e.message));
+  }
+  if (!dlg.open) dlg.showModal();
+}
+async function refresh() {
+  try {
+    await loadProjects();
+    const asked = project, s = await get("/api/state" + query(asked));
+    if (asked !== project) return;  // o filtro mudou durante a consulta
+    render(s); await loadMetrics();
+    $("error").hidden = true;
+  } catch (e) { $("error").textContent = `Sem atualização (${e.message}). O servidor ainda está rodando?`; $("error").hidden = false; }
+}
+async function loop() {
+  await refresh();
+  if ($("dialog").open) await detail();
+  setTimeout(loop, 2000);
+}
+$("close").onclick = () => $("dialog").close();
+$("dialog").onclick = e => { if (e.target === $("dialog")) $("dialog").close(); };
+$("dialog").onclose = () => { lastDetail = ""; if (history.state) history.replaceState(null, ""); };
+addEventListener("popstate", detail);
+if (location.search || location.hash) history.replaceState(null, "", "/");  // endereços antigos
+setInterval(tick, 1000);
+draw(); loop(); detail();
+</script>
+</body>
+</html>
