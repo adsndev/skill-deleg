@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala ou atualiza a skill /deleg no Linux e no macOS. Uso: install.sh [--uninstall]
+# Instala ou atualiza a skill /deleg no Linux. Uso: install.sh [--uninstall]
 set -euo pipefail
 
 main() {

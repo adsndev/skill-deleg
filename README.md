@@ -4,7 +4,7 @@ Skill do [Claude Code](https://claude.com/claude-code) que divide o trabalho de 
 
 ## Instalar ou atualizar
 
-**Linux e macOS**
+**Linux**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adsndev/skill-deleg/main/install.sh | bash
@@ -36,7 +36,7 @@ No Claude Code, dentro de um projeto:
 
 As tasks e os custos ficam em `.deleg/`, na raiz do projeto. Para usar playbooks próprios, copie [`orchestration.yaml`](skills/deleg/orchestration.yaml) para a raiz do projeto e edite a cópia. Os detalhes estão em [docs/planejamento-playbooks.md](docs/planejamento-playbooks.md).
 
-Fora do Linux, o dashboard não consegue saber se uma task em execução foi interrompida; o próximo comando `/deleg` corrige a situação dela.
+No Windows, o dashboard não consegue saber se uma task em execução foi interrompida; o próximo comando `/deleg` corrige a situação dela.
 
 ## Desinstalar
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parte determinística da skill /deleg. Só usa a stdlib (Linux, macOS e Windows)."""
+"""Parte determinística da skill /deleg. Só usa a stdlib (Linux e Windows)."""
 import argparse
 import json
 import os

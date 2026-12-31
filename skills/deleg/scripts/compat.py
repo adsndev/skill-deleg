@@ -1,4 +1,4 @@
-"""Diferenças entre sistemas (Linux, macOS e Windows): travas, sinais, processos e texto."""
+"""Diferenças entre sistemas (Linux e Windows): travas, sinais, processos e texto."""
 import contextlib
 import os
 import shutil

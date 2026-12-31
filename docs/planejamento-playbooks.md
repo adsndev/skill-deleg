@@ -56,7 +56,7 @@ Um arquivo só, porque as regras citam os playbooks e os playbooks citam as fase
 | `orchestrate.py` | YAML, roteamento, fases, pausas e retomada |
 | `metrics.py` | Registro permanente (`metrics.jsonl`) e agregação para o dashboard |
 | `dashboard.py` | Exibição, somente leitura |
-| `compat.py` | Diferenças entre Linux, macOS e Windows |
+| `compat.py` | Diferenças entre Linux e Windows |
 
 `orchestrate.py` importa `task.py`, como o `dashboard.py` já faz; o contrário nunca acontece. Do lado do `task.py`:
 
