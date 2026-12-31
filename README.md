@@ -34,6 +34,8 @@ No Claude Code, dentro de um projeto:
 /deleg dashboard
 ```
 
+`/deleg <o que você quer fazer>` cria a task e já a executa, como `new-task` seguido de `run-task`. Para só criar, sem executar, use `new-task`.
+
 As tasks e os custos ficam em `.deleg/`, na raiz do projeto. Para usar playbooks próprios, copie [`orchestration.yaml`](skills/deleg/orchestration.yaml) para a raiz do projeto e edite a cópia.
 
 No Windows, o dashboard não consegue saber se uma task em execução foi interrompida; o próximo comando `/deleg` corrige a situação dela.

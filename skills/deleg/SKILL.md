@@ -1,7 +1,7 @@
 ---
 name: deleg
 description: Cria, executa e acompanha tasks do projeto atual em .deleg/, com custo por task em .deleg/report.yml.
-argument-hint: "new-task [descrição] | run-task <id> | run-all | resume-task <id> [resposta] | status | dashboard | <instruções>"
+argument-hint: "<o que você quer fazer> | new-task [descrição] | run-task <id> | run-all | resume-task <id> [resposta] | status | dashboard"
 disable-model-invocation: true
 ---
 
@@ -44,7 +44,8 @@ Não edite `report.yml`, `metrics.jsonl`, `phases/`, `state.json`, `playbook.jso
 - `resume-task <id> [resposta]`: veja "Retomar". Sem resposta, mostre o motivo da pausa e peça a decisão.
 - `status` ou vazio: rode `plan` e mostre a situação.
 - `dashboard`: rode `python3 "${CLAUDE_SKILL_DIR}/scripts/dashboard.py" --open` em segundo plano, sem aguardar o término. Ele abre a página no navegador (ou reabre a que já estiver rodando). Informe a URL que aparece na saída. É somente leitura e único para todos os projetos: um filtro na tela mostra todos somados ou só um, e a última escolha fica salva no navegador. Mostra o quadro, o consumo por playbook, fase e task, e onde os flows travam, voltam ou pulam fases.
-- outro texto: são instruções. Se tratarem das tasks existentes ("desbloqueie a 003", "quanto gastei?"), resolva com o script. Se forem trabalho novo, crie a task e execute-a. Se o trabalho tiver partes realmente independentes ou sequenciais, crie uma task por parte, com `--depends-on`.
+- `<o que você quer fazer>` (qualquer outro texto): faça `new-task` com o texto como descrição e, em seguida, `run-task` com o id criado, na mesma resposta. Siga "Criar" e depois "Executar", sem pedir confirmação entre os dois. Crie uma única task e execute só ela; divida em várias, com `--depends-on`, apenas se o usuário pedir.
+  - Exceção: se o texto tratar das tasks existentes ("desbloqueie a 003", "quanto gastei?"), resolva com o script, sem criar task.
 
 ## Apagar tasks antigas
 
