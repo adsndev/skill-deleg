@@ -34,7 +34,7 @@ No Claude Code, dentro de um projeto:
 /deleg dashboard
 ```
 
-As tasks e os custos ficam em `.deleg/`, na raiz do projeto. Para usar playbooks próprios, copie [`orchestration.yaml`](skills/deleg/orchestration.yaml) para a raiz do projeto e edite a cópia. Os detalhes estão em [docs/planejamento-playbooks.md](docs/planejamento-playbooks.md).
+As tasks e os custos ficam em `.deleg/`, na raiz do projeto. Para usar playbooks próprios, copie [`orchestration.yaml`](skills/deleg/orchestration.yaml) para a raiz do projeto e edite a cópia.
 
 No Windows, o dashboard não consegue saber se uma task em execução foi interrompida; o próximo comando `/deleg` corrige a situação dela.
 
