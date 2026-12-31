@@ -117,12 +117,10 @@ def build_state(store):
             row["attention"] = full["blocked_reason"] or "Sem motivo informado."
         elif status in ("review", "failed"):
             row["attention"] = last_result(full["body"]) or "Sem resultado registrado."
-        if status in ("review", "blocked", "failed") or row["orphan"] or row["cycle"] or row["missing"]:
-            row["column"] = "needs_human"
-        elif status == "pending":  # inbox: ainda falta preencher o README
+        if status == "pending":  # inbox: ainda falta preencher o README
             row["column"] = "inbox" if task.PLACEHOLDER in full["body"] else "todo"
-        else:
-            row["column"] = {"running": "doing", "done": "done"}[status]
+        else:  # running, review, blocked e failed já começaram: ficam em doing
+            row["column"] = "done" if status == "done" else "doing"
         tasks.append(row)
     broken = [{"task_id": tid, "error": msg} for tid, msg in invalid.items() if tid not in loaded]
     for item in (*tasks, *broken):  # ids se repetem entre projetos
