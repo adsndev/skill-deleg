@@ -167,6 +167,18 @@ class T(unittest.TestCase):
         self.assertEqual(task.parse_value("d'água # nota"), "d'água")
         self.assertEqual(task.parse_value("# só comentário"), "")
 
+    def test_model_and_budget_only_when_running(self):
+        a = self.new("A")
+        text = self.store.readme(a).read_text()
+        self.assertNotIn("model:", text)
+        self.assertNotIn("max_budget_usd:", text)
+        self.assertEqual(self.cli("plan")["ready"], [{"id": a, "title": "A"}])
+        self.assertEqual(task.build_report(self.store)["tasks"][0]["models"], [])
+        # READMEs antigos ainda têm os campos: são ignorados.
+        self.store.update(a, model="opus", max_budget_usd="")
+        self.cli("exec", a)
+        self.assertEqual(task.build_report(self.store)["tasks"][0]["models"], ["sonnet"])
+
     def test_allowed_tools_passed(self):
         a = self.new("A")
         self.store.update(a, allowed_tools=["Bash(npm test *)"])

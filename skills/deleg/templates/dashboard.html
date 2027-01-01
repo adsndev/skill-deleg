@@ -148,8 +148,8 @@ function card(t, why) {
     t.title ? el("span", "muted", t.task_id) : null, projectTag(t), why ? el("span", "why", why) : null);
   b.dataset.key = (why ? "a:" : "b:") + t.project + "/" + t.task_id;
   if (!t.error) {
-    const limit = t.flow ? ` · limite ${usd(t.flow.max_cost_usd)}` : t.playbook ? "" : ` · limite ${usd(t.max_budget_usd)} por execução`;
-    b.append(el("span", "muted", `${t.playbook || t.model} · ${usd(t.cost_usd)}${t.runs_with_unknown_cost ? " ou mais" : ""}${limit}`));
+    const limit = t.flow ? ` · limite ${usd(t.flow.max_cost_usd)}` : "";
+    b.append(el("span", "muted", `${t.playbook || t.models.join(", ") || "Playbook a definir"} · ${usd(t.cost_usd)}${t.runs_with_unknown_cost ? " ou mais" : ""}${limit}`));
     if (t.flow && ["running", "paused"].includes(t.flow.status)) b.append(el("span", "muted", `Fase ${t.flow.phase} (${t.flow.phases.indexOf(t.flow.phase) + 1} de ${t.flow.phases.length})`));
     if (t.runs) b.append(el("span", "muted", `${t.runs} ${t.runs === 1 ? "execução" : "execuções"}${t.duration_s ? " · " + dur(t.duration_s) : ""}`));
     if (t.waiting_on.length) b.append(el("span", "muted", "Aguarda: " + t.waiting_on.join(", ")));

@@ -19,7 +19,9 @@ from metrics import now  # noqa: E402
 DATA_DIR = ".deleg"  # também marca a raiz do projeto
 STATUSES = ["pending", "running", "review", "done", "failed", "blocked"]
 DEFAULTS = {"title": "", "status": "pending", "depends_on": [], "blocked_reason": "",
-            "model": "sonnet", "max_budget_usd": 2.0, "allowed_tools": [], "playbook": ""}
+            "allowed_tools": [], "playbook": ""}
+# Só para o exec deste script, sem playbook; em orchestrate.py, modelo e limite vêm do YAML.
+EXEC_MODEL, EXEC_BUDGET_USD = "sonnet", 2.0
 INTERRUPTED = "Processo interrompido"
 PLACEHOLDER = "<!-- preencher -->"
 RESULT_HEADING = "## Resultado"
@@ -128,9 +130,6 @@ class Store:
                     meta[key] = []
                 if not isinstance(meta[key], list):
                     raise TaskError(f"{key} deve ser uma lista: [a, b]")
-            meta["max_budget_usd"] = float(meta["max_budget_usd"])
-            if not 0 < meta["max_budget_usd"] < float("inf"):
-                raise TaskError("max_budget_usd deve ser maior que zero")
         except (ValueError, TypeError, OSError) as e:
             raise TaskError(f"{tid}: {e}") from e
         except TaskError as e:
@@ -274,8 +273,7 @@ def plan(store):
             elif PLACEHOLDER in t["body"]:
                 errors[tid] = f"{tid}: README ainda tem campos por preencher"
             else:
-                out["ready"].append({"id": tid, "title": t["title"], "model": t["model"],
-                                     "max_budget_usd": t["max_budget_usd"]})
+                out["ready"].append({"id": tid, "title": t["title"]})
         elif s == "blocked":
             out["blocked"].append({"id": tid, "reason": t["blocked_reason"]})
         elif s != "done":
@@ -301,7 +299,8 @@ def build_report(store):
             "cost_usd": round(cost, 4), "runs_with_unknown_cost": unknown,
             "runs": len(runs),
             "duration_s": round(sum(r.get("duration_s") or 0 for r in ended)),
-            "model": t["model"], "playbook": t["playbook"] or None, "depends_on": t["depends_on"],
+            "models": list(dict.fromkeys(r["model"] for r in runs if r.get("model"))),
+            "playbook": t["playbook"] or None, "depends_on": t["depends_on"],
             "waiting_on": waiting_on(t, tasks, finished) if t["status"] == "pending" else [],
             "blocked_reason": t["blocked_reason"] or None,
             "finished_at": ended[-1].get("finished_at") if ended else None,
@@ -500,13 +499,13 @@ def execute(store, ref, force=False):
 
         prompt = build_prompt(store, task)
         number = max((r["run"] for r in store.runs(tid)), default=0) + 1
-        store.log.append({"task": tid, "type": "run_start", "run": number, "model": task["model"],
-                          "max_budget_usd": task["max_budget_usd"]})
+        store.log.append({"task": tid, "type": "run_start", "run": number, "model": EXEC_MODEL,
+                          "max_budget_usd": EXEC_BUDGET_USD})
         store.update(tid, status="running", blocked_reason="")
         write_report(store)
 
         raise_on_signals()
-        call = run_claude(store, prompt, SCHEMA, task["model"], task["max_budget_usd"],
+        call = run_claude(store, prompt, SCHEMA, EXEC_MODEL, EXEC_BUDGET_USD,
                           task["allowed_tools"])
         if call["error"]:
             outcome = {"status": "failed", "blocked_reason": "", "summary": call["message"]}
@@ -540,8 +539,7 @@ def create(store, args):
     nums = [int(m.group()) for n in names if (m := re.match(r"\d+", n))]
     tid = f"{max(nums, default=0) + 1:03d}-{slug}"
     fields = {"id": tid, "title": args.title, "status": "pending", "depends_on": deps,
-              "blocked_reason": "", "model": args.model, "max_budget_usd": args.budget,
-              "allowed_tools": []}
+              "blocked_reason": "", "allowed_tools": []}
     head = "\n".join(f"{k}: {v if k == 'status' else dump(v)}" for k, v in fields.items())
     body = (Path(__file__).parent.parent / "templates/task.md").read_text(encoding="utf-8")
     (store.dir / tid).mkdir()
@@ -640,8 +638,6 @@ def main(argv=None):
     p = sub.add_parser("create", help=f"cria {DATA_DIR}/<id>/README.md")
     p.add_argument("--title", required=True)
     p.add_argument("--depends-on", nargs="*", default=[])
-    p.add_argument("--model", default=DEFAULTS["model"])
-    p.add_argument("--budget", type=float, default=DEFAULTS["max_budget_usd"])
     sub.add_parser("plan", help="lista prontas, em espera, bloqueadas etc.")
     p = sub.add_parser("exec", help="executa uma task e registra o custo")
     p.add_argument("id")

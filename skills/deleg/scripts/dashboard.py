@@ -96,7 +96,7 @@ def build_state(store):
         if full is None:  # surgiu durante a leitura: entra na próxima atualização
             continue
         wait = waiting.get(tid, {})
-        row.update(max_budget_usd=full["max_budget_usd"], cycle=wait.get("cycle", False),
+        row.update(cycle=wait.get("cycle", False),
                    missing=wait.get("missing", []), orphan=status == "running" and held is False,
                    started_at=None, agent=None, attention=None, flow=read_flow(store, tid))
         if status == "running":

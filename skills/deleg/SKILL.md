@@ -32,7 +32,7 @@ python3 "$T" report
 
 No Windows, se `python3` não existir ou só indicar a Microsoft Store, use `python` ou `py` no lugar dele em todos os comandos.
 
-Os modelos e limites vêm do YAML.
+Os modelos e limites vêm do YAML, só na execução: não os escreva no README da task.
 
 Não edite `report.yml`, `metrics.jsonl`, `phases/`, `state.json`, `playbook.json` nem o `status` do README à mão.
 
