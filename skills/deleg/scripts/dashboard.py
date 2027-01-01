@@ -117,8 +117,8 @@ def build_state(store):
             row["attention"] = full["blocked_reason"] or "Sem motivo informado."
         elif status in ("review", "failed"):
             row["attention"] = last_result(full["body"]) or "Sem resultado registrado."
-        if status == "pending":  # inbox: ainda falta preencher o README
-            row["column"] = "inbox" if task.PLACEHOLDER in full["body"] else "todo"
+        if status == "pending":
+            row["column"] = "todo"
         else:  # running, review, blocked e failed já começaram: ficam em doing
             row["column"] = "done" if status == "done" else "doing"
         tasks.append(row)

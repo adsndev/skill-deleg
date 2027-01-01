@@ -92,7 +92,7 @@ class T(unittest.TestCase):
         t = {x["task_id"][:3]: x for x in s["tasks"]}
         self.assertEqual({k: v["column"] for k, v in t.items()}, {
             "001": "done", "002": "todo", "003": "todo", "004": "doing", "005": "doing",
-            "006": "doing", "008": "inbox", "009": "todo", "010": "doing"})
+            "006": "doing", "008": "todo", "009": "todo", "010": "doing"})
         self.assertEqual([k for k, v in t.items() if not v["attention"]], ["001", "002", "003"])
         self.assertEqual(t["005"]["attention"], "Conferência (failed): faltou X")
         self.assertEqual(t["006"]["attention"], "falta senha")
