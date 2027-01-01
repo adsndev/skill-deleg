@@ -182,9 +182,8 @@ def merge(summaries, max_flows=200):
 
     Ids se repetem entre projetos, então cada task passa a ser identificada também pelo projeto.
     """
-    cells, tasks, flows = {}, [], []
+    cells, flows = {}, []
     for project, summary in summaries.items():
-        tasks += [{**t, "project": project} for t in summary["tasks"]]
         flows += [{**f, "project": project} for f in summary["flows"]]
         for c in summary["cells"]:
             key = c["playbook"], c["phase"]
@@ -200,17 +199,17 @@ def merge(summaries, max_flows=200):
     for c in cells.values():
         c["cost_usd"] = round(c["cost_usd"], 6)
     flows.sort(key=last_event, reverse=True)
-    return {"cells": list(cells.values()), "tasks": tasks, "flows": flows[:max_flows],
+    return {"cells": list(cells.values()), "flows": flows[:max_flows],
             "total_flows": sum(s["total_flows"] for s in summaries.values()),
             "bad_lines": sum(s["bad_lines"] for s in summaries.values())}
 
 
 def summarize(log, live, max_flows=200):
-    """Consumo e fluxo por (playbook, fase) e por task. `live`: título atual das tasks existentes."""
+    """Consumo e fluxo por (playbook, fase). `live`: título atual das tasks existentes."""
     with log.mutex:
         tasks, runs, flows = log.snapshot("tasks"), log.snapshot("runs"), log.snapshot("flows")
         bad = log.bad
-    cells, per_task = {}, {}
+    cells = {}
 
     def cell(playbook, phase):
         return cells.setdefault((playbook, phase), new_cell(playbook=playbook, phase=phase))
@@ -225,7 +224,6 @@ def summarize(log, live, max_flows=200):
             # Vale o playbook que o flow usou, mesmo que o roteador tenha escolhido outro.
             started = flows.get((tid, run.get("flow")), {}).get("playbook")
             add_run(cell(started or run.get("playbook"), run.get("phase")), run)
-            add_run(per_task.setdefault(tid, new_cell(**name(tid))), run)
 
     listed = []
     for (tid, number), flow in flows.items():
@@ -255,8 +253,8 @@ def summarize(log, live, max_flows=200):
                 "duration_s", "started_at")}} if i["type"] == "run" else i for i in flow["items"]]
             listed.append({**name(tid), "flow": number, "playbook": playbook,
                            "phases": flow["phases"], "items": items})
-    for c in (*cells.values(), *per_task.values()):
+    for c in cells.values():
         c["cost_usd"] = round(c["cost_usd"], 6)
     listed.sort(key=last_event, reverse=True)
-    return {"cells": list(cells.values()), "tasks": list(per_task.values()),
-            "flows": listed[:max_flows], "total_flows": len(listed), "bad_lines": bad}
+    return {"cells": list(cells.values()), "flows": listed[:max_flows],
+            "total_flows": len(listed), "bad_lines": bad}

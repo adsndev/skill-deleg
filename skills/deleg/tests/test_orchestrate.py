@@ -449,10 +449,9 @@ class T(unittest.TestCase):
         self.assertEqual(sorted((f["playbook"], f["flow"]) for f in m["flows"]),
                          [("full", 1), ("small", 1), ("small", 2)])
         report = task.build_report(self.store)["summary"]
-        for rows in (m["cells"], m["tasks"]):
-            self.assertAlmostEqual(sum(c["cost_usd"] for c in rows), report["cost_usd"])
-            self.assertEqual(sum(c["unknown_cost"] for c in rows), 2)
-            self.assertEqual(sum(sum(c["tokens"].values()) for c in rows), 15 * 7)
+        self.assertAlmostEqual(sum(c["cost_usd"] for c in m["cells"]), report["cost_usd"])
+        self.assertEqual(sum(c["unknown_cost"] for c in m["cells"]), 2)
+        self.assertEqual(sum(sum(c["tokens"].values()) for c in m["cells"]), 15 * 7)
         cells = {(c["playbook"], c["phase"]): c for c in m["cells"]}
         self.assertEqual(cells["full", "route"]["runs"], 1)
         self.assertEqual(cells["small", "route"]["runs"], 2)  # inclui a tentativa que falhou
@@ -462,7 +461,7 @@ class T(unittest.TestCase):
         after = dashboard.build_metrics(self.store)
         self.assertEqual(sum(c["cost_usd"] for c in after["cells"]),
                          sum(c["cost_usd"] for c in m["cells"]))
-        self.assertTrue(next(t for t in after["tasks"] if t["task"] == a)["removed"])
+        self.assertTrue(next(f for f in after["flows"] if f["task"] == a)["removed"])
         self.assertTrue(dashboard.build_detail(self.store, a)["removed"])
 
     # ---------- dashboard ----------

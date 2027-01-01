@@ -290,8 +290,7 @@ function drawUsage(m) {
   const ran = m.cells.filter(c => c.runs);
   const books = [...groups(ran, "playbook")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
   const phases = [...groups(ran, "phase")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
-  const tasks = m.tasks.map(t => [t, t]).sort(byAmount).slice(0, 10);
-  const maxBook = Math.max(...books.map(b => amount(b[1]))), maxTask = Math.max(...tasks.map(t => amount(t[1]))), maxCell = Math.max(...ran.map(amount));
+  const maxBook = Math.max(...books.map(b => amount(b[1]))), maxCell = Math.max(...ran.map(amount));
   const wide = c => el("td", "wide", c), text = view.by === "cost" ? costText : tokenText;
   const legend = view.by === "cost" ? null : el("div", "legend", ...Object.values(TOKENS).map(([name, color]) => { const i = el("i"); i.style.background = `var(--${color})`; return el("span", "", i, name); }));
   return [
@@ -305,8 +304,6 @@ function drawUsage(m) {
       const bar = stack(c, maxCell); bar.classList.add("thin");
       return el("td", "", text(c), bar);
     }), text(sum)])),
-    el("h2", "", "Tasks que mais consumiram"),
-    table(["Task", "Execuções", "", "Tokens", "Custo"], tasks.map(([t]) => [taskLink(t), t.runs, wide(stack(t, maxTask)), tokenText(t), costText(t)])),
     el("p", "muted", "Leitura de cache costuma dominar o total de tokens, mas custa bem menos: compare também por custo. Não inclui a sessão orquestradora."), badLines(m)];
 }
 
