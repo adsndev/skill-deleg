@@ -140,9 +140,7 @@ def merge_states(states):
 
 
 def build_metrics(store):
-    loaded, _ = store.load_all()
-    return metrics.summarize(store.log, {tid: loaded[tid]["title"] if tid in loaded else ""
-                                         for tid in store.ids()})
+    return metrics.summarize(store.log, store.ids())
 
 
 def build_detail(store, tid):

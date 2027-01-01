@@ -446,7 +446,7 @@ class T(unittest.TestCase):
         self.run_steps(a, "done", cmd=("exec", "--force", "--playbook", "small"))
         self.run_steps(self.new(), "garbage", "1", "garbage", "done")
         m = dashboard.build_metrics(self.store)
-        self.assertEqual(sorted((f["playbook"], f["flow"]) for f in m["flows"]),
+        self.assertEqual(sorted((f["playbook"], n) for (_, n), f in self.store.log.snapshot("flows").items()),
                          [("full", 1), ("small", 1), ("small", 2)])
         report = task.build_report(self.store)["summary"]
         self.assertAlmostEqual(sum(c["cost_usd"] for c in m["cells"]), report["cost_usd"])
@@ -461,7 +461,6 @@ class T(unittest.TestCase):
         after = dashboard.build_metrics(self.store)
         self.assertEqual(sum(c["cost_usd"] for c in after["cells"]),
                          sum(c["cost_usd"] for c in m["cells"]))
-        self.assertTrue(next(f for f in after["flows"] if f["task"] == a)["removed"])
         self.assertTrue(dashboard.build_detail(self.store, a)["removed"])
 
     # ---------- dashboard ----------

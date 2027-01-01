@@ -68,14 +68,6 @@ td.warn { font-weight: 600; }
 .stack i:hover { filter: brightness(1.15); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
-.link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
-.link[aria-pressed=true] { font-weight: 600; text-decoration-style: solid; }
-.flow { padding: 12px 14px; border-top: 1px solid var(--line); }
-.flow:first-child { border-top: 0; }
-.steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
-.step { border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
-.step.now { border-color: var(--accent); font-weight: 600; }
-.mark { font-size: 12px; } .mark i { font-style: normal; font-weight: 700; margin-right: 4px; color: var(--c, var(--muted)); }
 #tip { position: fixed; z-index: 9; pointer-events: none; white-space: pre-line; max-width: 320px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px #0004; }
 .run { border-top: 1px solid var(--line); padding: 10px 0; }
 </style>
@@ -231,7 +223,7 @@ const total = t => Object.values(t).reduce((a, b) => a + b, 0);
 const num = v => v.toLocaleString("pt-BR", { notation: v >= 1e4 ? "compact" : "standard", maximumFractionDigits: 1 });
 const phaseName = p => p === "route" ? "escolha do playbook" : p || "execução única";
 const playbookName = p => p || "Sem playbook";
-const view = { tab: "board", by: "tokens", playbook: "*", phase: null, metrics: null };
+const view = { tab: "board", by: "tokens", playbook: "*", metrics: null };
 let lastMetrics = "";
 
 function combine(cells) {
@@ -269,15 +261,9 @@ function table(head, rows) {
   for (const th of t.querySelectorAll("th")) th.scope = "col";
   return t;
 }
-function button(text, pressed, action, cls = "") {
-  const b = el("button", cls, text); b.dataset.key = "v:" + text;
+function button(text, pressed, action) {
+  const b = el("button", "", text); b.dataset.key = "v:" + text;
   b.setAttribute("aria-pressed", pressed); b.onclick = () => { action(); draw(); }; return b;
-}
-function taskLink(t) {
-  const b = el("button", "link", t.title + (t.removed ? " (removida)" : ""));
-  b.dataset.key = "t:" + t.project + "/" + t.task + (t.flow || ""); b.title = t.task;
-  b.onclick = () => openTask(t.project, t.task);
-  return project ? b : el("span", "", b, " ", projectTag(t));
 }
 const EMPTY = "Nenhuma execução registrada ainda. Os dados aparecem quando a primeira task rodar.";
 const badLines = m => m.bad_lines ? el("p", "muted", `⚠ ${m.bad_lines} linha(s) ilegível(is) em metrics.jsonl foram ignoradas.`) : null;
@@ -297,65 +283,29 @@ function drawUsage(m) {
     el("p", "muted", "Leitura de cache costuma dominar o total de tokens, mas custa bem menos: compare também por custo. Não inclui a sessão orquestradora."), badLines(m)];
 }
 
-function mark(icon, text, color, tip) {
-  const i = el("i", "", icon), s = el("span", "mark", i, text); i.setAttribute("aria-hidden", "true");
-  if (color) s.style.setProperty("--c", `var(--${color})`);
-  return tip ? tipped(s, tip) : s;
-}
-function steps(f) {
-  const out = []; let linked = true;
-  for (const i of f.items) {
-    if (i.type === "run") {
-      if (!linked) out.push(mark("→", ""));
-      const running = i.status === "running";
-      out.push(tipped(el("span", "step" + (running ? " now" : ""), phaseName(i.phase), i.status === "failed" ? " ✕" : ""),
-        [`Execução ${i.run} · ${i.model}`, running ? "Em execução" : i.status === "failed" ? "Falhou: " + (i.error_kind || "erro") : "Resultado: " + (i.outcome || "concluída"),
-          running ? "" : `${i.tokens ? num(total(i.tokens)) : "?"} tokens · ${usd(i.cost_usd)} · ${dur(i.duration_s)}`].filter(Boolean).join("\n")));
-      linked = false;
-    } else if (i.type === "move" && i.kind !== "advance") {
-      const who = i.by === "user" ? " (você)" : "";
-      if (i.kind === "return") out.push(mark("↩", `volta a ${i.to}${who}`, "serious", `${i.from} → ${i.to}` + (i.outcome ? `\nResultado: ${i.outcome}` : "")));
-      if (i.kind === "skip") out.push(mark("⇥", `pula ${(i.skipped || []).join(", ")}${who}`, "warning", `${i.from} → ${i.to === "end" ? "fim" : i.to}`));
-      if (i.kind === "retry") out.push(mark("↻", "nova tentativa", "critical", "Erro: " + i.outcome));
-      linked = true;
-    } else if (i.type === "pause") {
-      const open = !i.until && !f.removed;
-      const s = mark("■", (PAUSE[i.kind] || i.kind) + " · ", open ? "critical" : "", `Pausa em ${i.phase}, ${when(i.at)}`);
-      s.append(open ? timer(i.at) : i.until ? dur((Date.parse(i.until) - Date.parse(i.at)) / 1000) : "fim desconhecido"); out.push(s);
-    } else if (i.type === "finish") out.push(mark("✓", "concluído", "good"));
-    else if (i.type === "abort") out.push(mark("✕", "abortado (você)", "critical"));
-  }
-  return out;
-}
 function drawFlow(m) {
-  if (!m.flows.length) return [el("p", "muted", "Nenhum playbook foi executado ainda.")];
-  const names = [...new Set(m.cells.map(c => c.playbook).filter(Boolean))].sort();
+  const ran = m.cells.filter(c => c.playbook && c.phase !== "route");
+  if (!ran.length) return [el("p", "muted", "Nenhum playbook foi executado ainda.")];
+  const names = [...new Set(ran.map(c => c.playbook))].sort();
   if (!names.includes(view.playbook)) view.playbook = "*";
   const select = el("select", "", ...["*", ...names].map(n => { const o = el("option", "", n === "*" ? "Todos os playbooks" : n); o.value = n; o.selected = n === view.playbook; return o; }));
   select.dataset.key = "select"; select.setAttribute("aria-label", "Playbook");
-  select.onchange = () => { view.playbook = select.value; view.phase = null; draw(); };
-  const scope = m.cells.filter(c => c.playbook && c.phase !== "route" && (view.playbook === "*" || c.playbook === view.playbook));
+  select.onchange = () => { view.playbook = select.value; draw(); };
+  const scope = ran.filter(c => view.playbook === "*" || c.playbook === view.playbook);
   const rows = [...groups(scope, "phase")].map(([k, v]) => [k, combine(v)]);
   const parked = c => c.paused_since.length ? timer(c.paused_since.join(","), c.paused_s) : c.paused_s ? dur(c.paused_s) : "–";
   const trouble = c => c.returns + c.skipped + c.errors + total(c.pauses);
   rows.sort((a, b) => trouble(b[1]) - trouble(a[1]));
   const count = v => v ? el("td", "warn", v) : "–";
-  const relevant = f => !view.phase || f.items.some(i => i.type === "move" && (i.kind === "return" || i.kind === "retry") && i.from === view.phase
-    || i.type === "move" && (i.skipped || []).includes(view.phase) || i.type === "pause" && i.phase === view.phase
-    || i.type === "run" && i.phase === view.phase && i.status === "failed");
-  const flows = m.flows.filter(f => (view.playbook === "*" || f.playbook === view.playbook) && relevant(f)), shown = flows.slice(0, 50);
   return [
-    el("div", "bar", select, view.phase ? button("Limpar filtro da fase " + view.phase, false, () => view.phase = null) : null),
+    el("div", "bar", select),
     el("h2", "", "Onde o fluxo trava, volta ou pula"),
     table(["Fase", "Execuções", "Voltas causadas", "Vezes pulada", "Erros", "Pausas", "Agora parada", "Tempo parado"], rows.map(([p, c]) => {
       const pauses = el("td", total(c.pauses) ? "warn" : "", total(c.pauses) || "–");
       if (total(c.pauses)) tipped(pauses, Object.entries(c.pauses).map(([k, n]) => `${PAUSE[k] || k}: ${n}`).join("\n"));
-      return [button(p, view.phase === p, () => view.phase = view.phase === p ? null : p, "link"), c.runs, count(c.returns), count(c.skipped), count(c.errors), pauses, count(c.paused_since.length), parked(c)];
+      return [p, c.runs, count(c.returns), count(c.skipped), count(c.errors), pauses, count(c.paused_since.length), parked(c)];
     })),
-    el("p", "muted", "Clique em uma fase para ver só os flows em que ela causou uma volta, foi pulada, falhou ou pausou."),
-    el("h2", "", `Linha do tempo (${flows.length}${shown.length < flows.length ? ", exibindo as 50 mais recentes" : ""})`),
-    m.total_flows > m.flows.length ? el("p", "muted", `Considera os ${m.flows.length} flows mais recentes, de ${m.total_flows}. A tabela acima cobre todos.`) : null,
-    shown.length ? el("div", "scroll", ...shown.map(f => el("div", "flow", taskLink(f), el("span", "muted", `  ${f.playbook}${f.flow > 1 ? ` · ${f.flow}º flow` : ""}`), el("div", "steps", ...steps(f))))) : el("p", "muted", "Nenhum flow com esse filtro."), badLines(m)];
+    badLines(m)];
 }
 function draw() {
   for (const tab of ["board", "usage", "flow"]) {

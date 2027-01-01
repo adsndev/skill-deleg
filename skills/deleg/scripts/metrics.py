@@ -172,19 +172,13 @@ def add_run(cell, run):
         cell["tokens"][k] += v
 
 
-def last_event(flow):
-    item = flow["items"][-1]
-    return datetime.fromisoformat(item.get("at") or item["started_at"])
-
-
-def merge(summaries, max_flows=200):
+def merge(summaries):
     """Soma os resultados de summarize() de vários projetos: {projeto: resultado}.
 
     Ids se repetem entre projetos, então cada task passa a ser identificada também pelo projeto.
     """
-    cells, flows = {}, []
+    cells = {}
     for project, summary in summaries.items():
-        flows += [{**f, "project": project} for f in summary["flows"]]
         for c in summary["cells"]:
             key = c["playbook"], c["phase"]
             out = cells.setdefault(key, new_cell(playbook=key[0], phase=key[1]))
@@ -198,25 +192,19 @@ def merge(summaries, max_flows=200):
                     out[k][name] = out[k].get(name, 0) + n
     for c in cells.values():
         c["cost_usd"] = round(c["cost_usd"], 6)
-    flows.sort(key=last_event, reverse=True)
-    return {"cells": list(cells.values()), "flows": flows[:max_flows],
-            "total_flows": sum(s["total_flows"] for s in summaries.values()),
+    return {"cells": list(cells.values()),
             "bad_lines": sum(s["bad_lines"] for s in summaries.values())}
 
 
-def summarize(log, live, max_flows=200):
-    """Consumo e fluxo por (playbook, fase). `live`: título atual das tasks existentes."""
+def summarize(log, live):
+    """Consumo e fluxo por (playbook, fase). `live`: ids das tasks existentes."""
     with log.mutex:
-        tasks, runs, flows = log.snapshot("tasks"), log.snapshot("runs"), log.snapshot("flows")
+        runs, flows = log.snapshot("runs"), log.snapshot("flows")
         bad = log.bad
     cells = {}
 
     def cell(playbook, phase):
         return cells.setdefault((playbook, phase), new_cell(playbook=playbook, phase=phase))
-
-    def name(tid):
-        return {"task": tid, "title": live.get(tid) or tasks.get(tid, {}).get("title") or tid,
-                "removed": tid not in live}
 
     for tid, numbered in runs.items():
         for run in numbered.values():
@@ -225,8 +213,7 @@ def summarize(log, live, max_flows=200):
             started = flows.get((tid, run.get("flow")), {}).get("playbook")
             add_run(cell(started or run.get("playbook"), run.get("phase")), run)
 
-    listed = []
-    for (tid, number), flow in flows.items():
+    for (tid, _), flow in flows.items():
         playbook = flow["playbook"]
         for item in flow["items"]:
             touched = []
@@ -247,14 +234,6 @@ def summarize(log, live, max_flows=200):
             for phase in touched:
                 if tid not in cell(playbook, phase)["tasks"]:
                     cell(playbook, phase)["tasks"].append(tid)
-        if playbook:
-            items = [{"type": "run", **{k: i["run"].get(k) for k in (
-                "run", "phase", "model", "status", "outcome", "error_kind", "cost_usd", "tokens",
-                "duration_s", "started_at")}} if i["type"] == "run" else i for i in flow["items"]]
-            listed.append({**name(tid), "flow": number, "playbook": playbook,
-                           "phases": flow["phases"], "items": items})
     for c in cells.values():
         c["cost_usd"] = round(c["cost_usd"], 6)
-    listed.sort(key=last_event, reverse=True)
-    return {"cells": list(cells.values()), "flows": listed[:max_flows],
-            "total_flows": len(listed), "bad_lines": bad}
+    return {"cells": list(cells.values()), "bad_lines": bad}

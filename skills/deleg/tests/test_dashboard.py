@@ -130,7 +130,7 @@ class T(unittest.TestCase):
 
     def test_metrics_without_data(self):
         m = json.loads(self.get("/api/metrics")[1])
-        self.assertEqual((m["cells"], m["flows"]), ([], []))
+        self.assertEqual(m["cells"], [])
 
     def test_detail_and_unknown_paths(self):
         self.populate()
@@ -209,9 +209,9 @@ class T(unittest.TestCase):
         m = json.loads(self.get("/api/metrics")[1])
         self.assertEqual(len(m["cells"]), 1)
         self.assertEqual((m["cells"][0]["cost_usd"], len(m["cells"][0]["tasks"])), (0.75, 2))
-        self.assertEqual(({f["project"] for f in m["flows"]}, m["total_flows"]), (both, 2))
+        self.assertEqual(set(m["cells"][0]["tasks"]), {f"{p}/001-b" for p in both})
         m = json.loads(self.get("/api/metrics" + self.of(other))[1])
-        self.assertEqual((m["cells"][0]["cost_usd"], m["total_flows"]), (0.5, 1))
+        self.assertEqual((m["cells"][0]["cost_usd"], len(m["cells"][0]["tasks"])), (0.5, 1))
 
     def test_open_reuses_server_for_any_project(self):
         port, other = self.server.server_address[1], self.other("outro projeto")
