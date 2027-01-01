@@ -66,8 +66,6 @@ td.warn { font-weight: 600; }
 .stack i { min-width: 2px; background: var(--accent); }
 .stack i:last-child { border-radius: 0 4px 4px 0; }
 .stack i:hover { filter: brightness(1.15); }
-td .stack.thin { height: 4px; margin: 4px 0 0 auto; gap: 1px; }
-td .stack.thin i { min-width: 1px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 .link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
@@ -289,21 +287,13 @@ function drawUsage(m) {
   const byAmount = (a, b) => amount(b[1]) - amount(a[1]);
   const ran = m.cells.filter(c => c.runs);
   const books = [...groups(ran, "playbook")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
-  const phases = [...groups(ran, "phase")].map(([k, v]) => [k, combine(v)]).sort(byAmount);
-  const maxBook = Math.max(...books.map(b => amount(b[1]))), maxCell = Math.max(...ran.map(amount));
-  const wide = c => el("td", "wide", c), text = view.by === "cost" ? costText : tokenText;
+  const maxBook = Math.max(...books.map(b => amount(b[1])));
+  const wide = c => el("td", "wide", c);
   const legend = view.by === "cost" ? null : el("div", "legend", ...Object.values(TOKENS).map(([name, color]) => { const i = el("i"); i.style.background = `var(--${color})`; return el("span", "", i, name); }));
   return [
     el("div", "bar", el("span", "muted", "Comparar por"), button("Tokens", view.by === "tokens", () => view.by = "tokens"), button("Custo", view.by === "cost", () => view.by = "cost")),
     el("h2", "", "Por playbook"), legend,
     table(["Playbook", "Tasks", "", "Tokens", "Custo", "Custo médio por task"], books.map(([k, c]) => [playbookName(k), c.tasks.size, wide(stack(c, maxBook)), tokenText(c), costText(c), usd(c.cost_usd / c.tasks.size)])),
-    el("h2", "", `Por fase e playbook (${view.by === "cost" ? "custo" : "tokens"})`),
-    table(["Fase", ...books.map(([k]) => playbookName(k)), "Total"], phases.map(([p, sum]) => [phaseName(p), ...books.map(([k]) => {
-      const c = ran.find(c => c.phase === p && c.playbook === k);
-      if (!c) return "–";
-      const bar = stack(c, maxCell); bar.classList.add("thin");
-      return el("td", "", text(c), bar);
-    }), text(sum)])),
     el("p", "muted", "Leitura de cache costuma dominar o total de tokens, mas custa bem menos: compare também por custo. Não inclui a sessão orquestradora."), badLines(m)];
 }
 
