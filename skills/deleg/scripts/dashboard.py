@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat  # noqa: E402
 import metrics  # noqa: E402
+import orchestrate  # noqa: E402
 import task  # noqa: E402
 
 APP = "deleg-dashboard"
@@ -57,6 +58,64 @@ def last_result(body):
     return ((checked + tail).replace("**", "", 2) if checked else result).strip()
 
 
+def diagram(playbook):
+    """Fases de um playbook já resolvido, com o destino de cada outcome."""
+    ids = [p["id"] for p in playbook["phases"]]
+    phases = []
+    for i, p in enumerate(playbook["phases"]):
+        following = ids[i + 1] if i + 1 < len(ids) else "end"
+        phases.append({
+            **{k: p.get(k) for k in ("id", "model", "approval", "max_visits", "max_retries",
+                                     "timeout_min", "max_budget_usd")},
+            "links": [{"outcome": k, "when": o["when"],
+                       "to": following if o["goto"] == "next" else o["goto"]}
+                      for k, o in p["outcomes"].items()]})
+    return {"id": playbook["id"], "name": playbook.get("name") or playbook["id"],
+            "max_cost_usd": playbook.get("max_cost_usd"), "phases": phases}
+
+
+CONFIGS = {}  # caminho -> (versão do arquivo, conteúdo): a página consulta a cada 2 s
+
+
+def read_config(store):
+    """Regras e playbooks em vigor no projeto, ou o erro que impede de usá-los."""
+    path = orchestrate.config_path(store)
+    try:
+        info = path.stat()
+        version = info.st_mtime_ns, info.st_size, info.st_ino
+    except OSError:
+        version = None
+    cached = CONFIGS.get(path)
+    if version and cached and cached[0] == version:
+        return path, cached[1]
+    try:
+        config = orchestrate.load_config(store)
+        out = {"error": None, "rules": config["rules"],
+               "playbooks": [diagram(p) for p in config["playbooks"].values()]}
+    except task.TaskError as e:
+        out = {"error": str(e), "rules": [], "playbooks": []}
+    CONFIGS[path] = version, out
+    return path, out
+
+
+def build_flows(stores):
+    """Diagramas e passagens por arquivo de configuração.
+
+    Projetos com orchestration.yaml próprio ficam à parte: podem ter playbooks diferentes com o
+    mesmo nome.
+    """
+    groups = {}
+    for store in stores:
+        path, config = read_config(store)
+        group = groups.setdefault(path, {"config": config, "projects": [], "flows": [], "runs": []})
+        group["projects"].append(str(store.project))
+        group["flows"] += store.log.snapshot("flows").values()
+        group["runs"] += [r for runs in store.log.snapshot("runs").values() for r in runs.values()]
+    return {"groups": [{"path": str(path), "projects": g["projects"], **g["config"],
+                        "passages": metrics.passages(g["flows"], g["runs"])}
+                       for path, g in groups.items()]}
+
+
 def read_flow(store, tid, full=False):
     """Situação do flow gravada por orchestrate.py; None se não há ou se está ilegível."""
     folder = store.dir / tid
@@ -69,6 +128,9 @@ def read_flow(store, tid, full=False):
         flow["timeout_min"] = next((p.get("timeout_min") for p in playbook["phases"]
                                     if p["id"] == state["phase"]), None)
         if full:
+            flow["diagram"] = diagram(playbook)
+            flow["passages"] = metrics.passages(
+                [store.log.snapshot("flows", (tid, state.get("flow")))])
             flow["history"] = []
             for h in state["history"]:
                 path = folder / "phases" / Path(h["file"]).name
@@ -185,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/metrics":
                 return self.reply(200, metrics.merge(
                     {str(s.project): build_metrics(s) for s in stores}))
+            if path == "/api/flows":
+                return self.reply(200, build_flows(stores))
             if path.startswith("/api/tasks/") and "project=" in url.query:
                 detail = build_detail(stores[0], path.removeprefix("/api/tasks/"))
                 if detail:

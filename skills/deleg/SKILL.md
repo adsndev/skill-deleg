@@ -43,7 +43,7 @@ Não edite `report.yml`, `metrics.jsonl`, `phases/`, `state.json`, `playbook.jso
 - `run-all`: execute todas as liberadas.
 - `resume-task <id> [resposta]`: veja "Retomar". Sem resposta, mostre o motivo da pausa e peça a decisão.
 - `status` ou vazio: rode `plan` e mostre a situação.
-- `dashboard`: rode `python3 "${CLAUDE_SKILL_DIR}/scripts/dashboard.py" --open` em segundo plano, sem aguardar o término. Ele abre a página no navegador (ou reabre a que já estiver rodando). Informe a URL que aparece na saída. É somente leitura e único para todos os projetos: um filtro na tela mostra todos somados ou só um, e a última escolha fica salva no navegador. Mostra o quadro, o consumo por playbook, e onde os flows travam, voltam ou pulam fases.
+- `dashboard`: rode `python3 "${CLAUDE_SKILL_DIR}/scripts/dashboard.py" --open` em segundo plano, sem aguardar o término. Ele abre a página no navegador (ou reabre a que já estiver rodando). Informe a URL que aparece na saída. É somente leitura e único para todos os projetos: um filtro na tela mostra todos somados ou só um, e a última escolha fica salva no navegador. Mostra o quadro, o consumo por playbook, os diagramas da orquestração e das fases de cada playbook, com as passagens ocorridas, e onde os flows travam, voltam ou pulam fases.
 - `<o que você quer fazer>` (qualquer outro texto): faça `new-task` com o texto como descrição e, em seguida, `run-task` com o id criado, na mesma resposta. Siga "Criar" e depois "Executar", sem pedir confirmação entre os dois. Crie uma única task e execute só ela; divida em várias, com `--depends-on`, apenas se o usuário pedir.
   - Exceção: se o texto tratar das tasks existentes ("desbloqueie a 003", "quanto gastei?"), resolva com o script, sem criar task.
 

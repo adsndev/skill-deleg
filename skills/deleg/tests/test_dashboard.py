@@ -17,6 +17,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import compat  # noqa: E402
 import dashboard  # noqa: E402
+import orchestrate  # noqa: E402
 import task  # noqa: E402
 
 
@@ -212,6 +213,56 @@ class T(unittest.TestCase):
         self.assertEqual(set(m["cells"][0]["tasks"]), {f"{p}/001-b" for p in both})
         m = json.loads(self.get("/api/metrics" + self.of(other))[1])
         self.assertEqual((m["cells"][0]["cost_usd"], len(m["cells"][0]["tasks"])), (0.5, 1))
+
+    def flows(self, query=""):
+        code, body = self.get("/api/flows" + query)
+        self.assertEqual(code, 200, body)
+        return json.loads(body)["groups"]
+
+    def start_flow(self, store, tid, playbook):
+        flow = orchestrate.Flow.start(
+            store, tid, orchestrate.load_config(store)["playbooks"][playbook])
+        flow.go("next")
+        flow.go("code", "failed")
+        flow.save()
+
+    def test_flow_diagram(self):
+        self.new("001-a")
+        task.register(self.store)
+        before = self.snapshot()
+        group, = self.flows()  # sem execuções, a configuração já aparece
+        self.assertEqual(self.snapshot(), before)
+        self.assertIsNone(group["error"])
+        self.assertEqual(group["passages"]["starts"], [])
+        book = next(p for p in group["playbooks"] if p["id"] == "code-build")
+        self.assertEqual([{x["outcome"]: x["to"] for x in p["links"]} for p in book["phases"]],
+                         [{"done": "build", "failed": "pause", "needs_input": "pause"},
+                          {"done": "end", "failed": "code", "needs_input": "pause"}])
+        self.start_flow(self.store, "001-a", "code-build")
+        moves = [(m["from"], m["to"], m["count"]) for m in self.flows()[0]["passages"]["moves"]]
+        self.assertEqual(moves, [("code", "build", 1), ("build", "code", 1)])
+        flow = json.loads(self.get("/api/tasks/001-a" + self.of(self.store))[1])["flow"]
+        self.assertEqual(flow["diagram"], book)
+        self.assertEqual([m["to"] for m in flow["passages"]["moves"]], ["build", "code"])
+
+    def test_flows_are_grouped_by_config(self):
+        self.new("001-a")
+        task.register(self.store)
+        other = self.other()
+        task.register(other)
+        self.assertEqual([len(g["projects"]) for g in self.flows()], [2])
+        own = other.project / orchestrate.CONFIG
+        text = orchestrate.DEFAULT_CONFIG.read_text(encoding="utf-8")
+        own.write_text(text, encoding="utf-8")
+        self.start_flow(self.store, "001-a", "code-build")
+        groups = {g["path"]: g for g in self.flows()}
+        self.assertEqual(groups[str(own)]["projects"], [str(other.project)])
+        self.assertEqual(groups[str(own)]["passages"]["moves"], [])
+        self.assertEqual(len(groups[str(orchestrate.DEFAULT_CONFIG)]["passages"]["moves"]), 2)
+        own.write_text("version: 1\n", encoding="utf-8")  # a edição invalida o cache
+        group, = self.flows(self.of(other))
+        self.assertIn("falta", group["error"])
+        self.assertEqual(group["playbooks"], [])
 
     def test_open_reuses_server_for_any_project(self):
         port, other = self.server.server_address[1], self.other("outro projeto")

@@ -62,6 +62,28 @@ class T(unittest.TestCase):
         cell = metrics.summarize(self.log, {"a": "A"})["cells"][0]
         self.assertEqual((cell["paused_s"], cell["paused_since"]), (300, []))
 
+    def test_passages(self):
+        def e(event, flow=1, **rest):
+            return {"task": "a", "type": event, "flow": flow, **rest}
+        move = {"from": "code", "to": "build", "kind": "advance", "by": "flow", "outcome": "done"}
+        back = {"from": "build", "to": "code", "kind": "return", "by": "flow", "outcome": "failed"}
+        self.log.append(
+            {"task": "a", "type": "run_start", "run": 1, "flow": 1, "phase": "route"},
+            {"task": "a", "type": "run_end", "run": 1, "when": "regra", "playbook": "p"},
+            e("start", playbook="p", phases=["code", "build"]), e("move", **move),
+            e("move", **back), e("move", **move), e("pause", phase="build", kind="input"),
+            e("start", 2, playbook="q", phases=["code"]))
+        flows, runs = self.log.snapshot("flows"), self.log.snapshot("runs", "a")
+        out = metrics.passages(flows.values(), runs.values())
+        self.assertEqual(out["moves"], [{"playbook": "p", **move, "count": 2},
+                                        {"playbook": "p", **back, "count": 1}])
+        self.assertEqual([(s["playbook"], s["phases"], s["count"]) for s in out["starts"]],
+                         [("p", ["code", "build"], 1), ("q", ["code"], 1)])
+        self.assertEqual(out["pauses"],
+                         [{"playbook": "p", "phase": "build", "kind": "input", "count": 1}])
+        self.assertEqual(out["routes"], [{"when": "regra", "playbook": "p", "count": 1}])
+        self.assertEqual(metrics.passages([{}])["moves"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -172,6 +172,29 @@ def add_run(cell, run):
         cell["tokens"][k] += v
 
 
+def passages(flows, runs=()):
+    """Conta as passagens entre fases de vários flows e as escolhas do roteador em `runs`."""
+    found = {"starts": {}, "moves": {}, "pauses": {}, "routes": {}}
+
+    def count(group, **key):
+        found[group].setdefault(json.dumps(key), {**key, "count": 0})["count"] += 1
+
+    for flow in flows:
+        playbook = flow.get("playbook")
+        for item in flow.get("items", []):
+            if item["type"] == "start":
+                count("starts", playbook=playbook, phases=flow["phases"])
+            elif item["type"] == "move":
+                count("moves", playbook=playbook, outcome=item.get("outcome"),
+                      **{k: item.get(k) for k in ("from", "to", "kind", "by")})
+            elif item["type"] == "pause":
+                count("pauses", playbook=playbook, phase=item["phase"], kind=item["kind"])
+    for run in runs:
+        if run.get("phase") == "route" and run.get("when"):
+            count("routes", when=run["when"], playbook=run.get("playbook"))
+    return {k: list(v.values()) for k, v in found.items()}
+
+
 def merge(summaries):
     """Soma os resultados de summarize() de vários projetos: {projeto: resultado}.
 

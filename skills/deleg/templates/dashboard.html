@@ -43,8 +43,28 @@ dialog::backdrop { background: #0008; }
 .top h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .top button { font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace; background: var(--page); padding: 12px; border-radius: 6px; margin: 8px 0; }
-.phases { margin: 8px 0; }
-.phases b { color: var(--accent); }
+.diagram { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
+.diagram svg { display: block; }
+.diagram text { font-size: 12px; fill: var(--text); }
+.diagram .sub { font-size: 11px; fill: var(--muted); }
+.diagram .name { font-size: 13px; font-weight: 600; }
+.diagram .label { text-anchor: middle; }
+.diagram .back { fill: var(--surface); }
+.diagram .node rect, .diagram .node circle { fill: var(--page); stroke: var(--muted); }
+.diagram .node.current rect { stroke: var(--accent); stroke-width: 2.5; }
+.diagram .node.old rect { stroke-dasharray: 3 3; }
+.diagram .node.old text { fill: var(--muted); }
+.diagram .node[role=button] { cursor: pointer; }
+.diagram .node[role=button]:hover rect { stroke: var(--accent); }
+.edge { --c: var(--muted); }
+.edge.return { --c: var(--serious); }
+.edge.user { --c: var(--t1); }
+.edge path { fill: none; stroke: var(--c); stroke-width: 2; }
+.edge .hit { stroke: transparent; stroke-width: 14; }
+.edge polygon { fill: var(--c); }
+.edge.unused path:not(.hit) { stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .7; }
+.edge.unused .label { fill: var(--muted); }
+.legend svg { vertical-align: middle; margin-right: 6px; }
 nav, .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 nav { margin: 16px 0 4px; border-bottom: 1px solid var(--line); }
 nav button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; color: var(--muted); cursor: pointer; }
@@ -181,8 +201,8 @@ function flowDetail(d) {
   const out = [el("h2", "", "Playbook " + (f ? f.playbook : d.playbook))];
   if (route && route.playbook === (f ? f.playbook : d.playbook)) out.push(el("div", "muted", `Regra: ${route.when} · ${route.reason}`));
   if (!f) return [...out, el("div", "muted", "Ainda não iniciado.")];
-  const steps = f.phases.flatMap((p, i) => [i ? " → " : "", p === f.phase && f.status !== "finished" ? el("b", "", p) : p]);
-  out.push(el("div", "phases", ...steps, ` · ${FLOW[f.status] || f.status}`));
+  const at = f.status !== "finished" ? f.phase : null;
+  out.push(el("div", "", FLOW[f.status] || f.status, at ? ` · fase ${at}` : ""), phaseDiagram(f.diagram, f.passages, at), edgeLegend());
   if (f.pause) out.push(el("div", "", el("strong", "", PAUSE[f.pause.kind] || f.pause.kind), el("pre", "", f.pause.reason)));
   for (const h of [...f.history].reverse()) out.push(el("details", "run", el("summary", "", `${h.number} · ${h.phase === "user" ? "usuário" : h.phase}: ${h.outcome}`), el("pre", "", h.text)));
   return out;
@@ -273,10 +293,195 @@ function drawUsage(m) {
     el("p", "muted", "Leitura de cache costuma dominar o total de tokens, mas custa bem menos: compare também por custo. Não inclui a sessão orquestradora."), badLines(m)];
 }
 
+// ---------- Diagramas ----------
+function svg(tag, attrs, ...kids) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null) e.setAttribute(k, v);
+  e.append(...kids.filter(k => k !== null && k !== undefined));
+  return e;
+}
+const sumOf = list => list.reduce((n, x) => n + x.count, 0);
+const times = n => `${n} ${n === 1 ? "vez" : "vezes"}`;
+const placeName = id => id === "start" ? "início" : id === "end" ? "fim" : id;
+function mark(g, text, key) {  // dica, foco pelo teclado e texto equivalente
+  tipped(g, text); g.setAttribute("aria-label", text.replaceAll("\n", ", "));
+  if (!g.hasAttribute("role")) g.setAttribute("role", "img");
+  if (key) g.dataset.key = key;
+  return g;
+}
+function canvas(width, height, label, kids) {
+  return el("div", "diagram", svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": label }, ...kids));
+}
+function arrow(x, y, dir) {  // ponta da seta em (x, y)
+  return svg("polygon", { points: { right: `${x},${y} ${x - 8},${y - 4.5} ${x - 8},${y + 4.5}`, down: `${x},${y} ${x - 4.5},${y - 8} ${x + 4.5},${y - 8}`, up: `${x},${y} ${x - 4.5},${y + 8} ${x + 4.5},${y + 8}` }[dir] });
+}
+function edge(cls, d, tipAt, label, at, text) {
+  return mark(svg("g", { class: "edge " + cls }, svg("path", { d }), svg("path", { d, class: "hit" }), arrow(...tipAt),
+    label ? svg("rect", { class: "back", x: at[0] - 4 - 3.4 * String(label).length, y: at[1] - 12, width: 8 + 6.8 * String(label).length, height: 15 }) : null,
+    label ? svg("text", { class: "label", x: at[0], y: at[1] }, label) : null), text);
+}
+function edgeLegend() {
+  const item = (cls, name) => el("span", "", svg("svg", { width: 26, height: 8 }, svg("g", { class: "edge " + cls }, svg("path", { d: "M0 4H26" }))), name);
+  return el("div", "legend", item("", "Avanço ou salto"), item("return", "Volta"), item("user", "Desvio do usuário"), item("unused", "Previsto, ainda não ocorreu"));
+}
+
+// Passagens previstas no playbook e ocorridas, uma por origem, destino e autor.
+function phaseEdges(book, passages) {
+  const edges = new Map();
+  const edge = (from, to, user) => {
+    const key = JSON.stringify([from, to, user]);
+    if (!edges.has(key)) edges.set(key, { from, to, user, count: 0, outcomes: new Map() });
+    return edges.get(key);
+  };
+  const outcome = (e, name, count, when) => {
+    const o = e.outcomes.get(name) || { count: 0, when: "" };
+    e.outcomes.set(name, { count: o.count + count, when: o.when || when });
+  };
+  for (const p of book.phases) for (const l of p.links) if (l.to !== "pause") outcome(edge(p.id, l.to, false), l.outcome, 0, l.when);
+  if (book.phases.length) edge("start", book.phases[0].id, false);
+  for (const s of passages.starts) edge("start", s.phases[0], false).count += s.count;
+  for (const m of passages.moves) if (m.kind !== "retry" && m.to) {
+    const e = edge(m.from, m.to, m.by === "user");
+    e.count += m.count;
+    if (m.outcome) outcome(e, m.outcome, m.count, "");
+  }
+  return [...edges.values()];
+}
+
+// Avanços em linha reta, saltos por cima e voltas por baixo.
+function phaseDiagram(book, passages, current) {
+  const edges = phaseEdges(book, passages), known = new Set(["start", "end", ...book.phases.map(p => p.id)]);
+  // Fases que só existem no histórico: o playbook mudou depois.
+  const old = [...new Set([...edges.flatMap(e => [e.from, e.to]), ...passages.pauses.map(p => p.phase)])].filter(id => !known.has(id));
+  const GAP = 48, H = 62, LANE = 24;
+  let x = 8;
+  const nodes = [{ id: "start" }, ...book.phases, { id: "end" }, ...old.map(id => ({ id, old: true, links: [] }))].map((n, i) => {
+    const round = n.id === "start" || n.id === "end", pauses = passages.pauses.filter(p => p.phase === n.id);
+    const again = sumOf(passages.moves.filter(m => m.from === n.id && m.kind === "retry")) + edges.filter(e => e.from === n.id && e.to === n.id).reduce((s, e) => s + e.count, 0);
+    const info = n.old ? "fora da config." : [n.model, n.approval ? "aprovação" : ""].filter(Boolean).join(" · ");
+    const marks = [sumOf(pauses) ? `❚❚ ${sumOf(pauses)}` : "", again ? `↻ ${again}` : ""].filter(Boolean).join("   ");
+    const w = round ? 20 : Math.max(104, 24 + 8 * n.id.length, 24 + 6.5 * info.length);
+    const node = { ...n, i, x, w, round, info, marks, pauses, again, top: [], bottom: [] };
+    x += w + GAP;
+    return node;
+  });
+  const at = new Map(nodes.map(n => [n.id, n])), straight = [], arcs = { top: [], bottom: [] };
+  for (const e of edges) {
+    const a = at.get(e.from), b = at.get(e.to);
+    if (a === b) continue;  // vira o selo de repetição
+    Object.assign(e, { a, b, lo: Math.min(a.i, b.i), hi: Math.max(a.i, b.i) });
+    if (b.i === a.i + 1 && !e.user) straight.push(e);
+    else arcs[b.i < a.i ? "bottom" : "top"].push(e);
+  }
+  const depth = {};
+  for (const [side, list] of Object.entries(arcs)) {
+    list.sort((p, q) => (p.hi - p.lo) - (q.hi - q.lo));
+    list.forEach((e, k) => {
+      e.lane = Math.max(0, ...list.slice(0, k).filter(o => o.lo <= e.hi && e.lo <= o.hi).map(o => o.lane + 1));
+      e.a[side].push(e); e.b[side].push(e);
+    });
+    depth[side] = list.length ? (Math.max(...list.map(e => e.lane)) + 1) * LANE + 14 : 0;
+    // Saídas ordenadas para que arcos aninhados não se cruzem.
+    for (const n of nodes) {
+      const left = e => (e.a === n ? e.b : e.a).i < n.i;
+      n[side].sort((p, q) => left(q) - left(p) || (left(p) ? p.lane - q.lane : q.lane - p.lane));
+    }
+  }
+  const y = 8 + depth.top, mid = y + H / 2;
+  const port = (n, side, e) => n.x + n.w * (n[side].indexOf(e) + 1) / (n[side].length + 1);
+  const edgeY = (n, side) => side === "top" ? (n.round ? mid - n.w / 2 : y) : (n.round ? mid + n.w / 2 : y + H);
+  const tipText = e => [`${placeName(e.from)} → ${placeName(e.to)}: ${e.count ? times(e.count) : "ainda não ocorreu"}`, e.user ? "Por decisão do usuário" : "",
+    ...[...e.outcomes].map(([k, o]) => `${k}${o.count ? ` (${times(o.count)})` : ""}${o.when ? ": " + o.when : ""}`)].filter(Boolean).join("\n");
+  const drawn = [];
+  for (const e of straight) {
+    const x1 = e.a.x + e.a.w, x2 = e.b.x;
+    drawn.push(edge(e.count ? "" : "unused", `M${x1} ${mid}H${x2 - 6}`, [x2, mid, "right"], e.count || "", [(x1 + x2) / 2 - 3, mid - 7], tipText(e)));
+  }
+  for (const [side, list] of Object.entries(arcs)) for (const e of [...list].reverse()) {
+    const s = side === "top" ? -1 : 1, x1 = port(e.a, side, e), x2 = port(e.b, side, e), y1 = edgeY(e.a, side), y2 = edgeY(e.b, side);
+    const ly = (side === "top" ? y : y + H) + s * (18 + e.lane * LANE), h = x2 > x1 ? 1 : -1, r = Math.min(8, Math.abs(x2 - x1) / 2);
+    const d = `M${x1} ${y1}V${ly - s * r}Q${x1} ${ly} ${x1 + h * r} ${ly}H${x2 - h * r}Q${x2} ${ly} ${x2} ${ly - s * r}V${y2 + s * 6}`;
+    const name = e.user ? "usuário" : [...e.outcomes].filter(([, o]) => o.count || !e.count).map(([k]) => k).join(", ");
+    drawn.push(edge([e.user ? "user" : side === "bottom" ? "return" : "", e.count ? "" : "unused"].filter(Boolean).join(" "), d, [x2, y2, side === "top" ? "down" : "up"],
+      name + (e.count ? ` (${e.count})` : ""), [(x1 + x2) / 2, ly + 4], tipText(e)));
+  }
+  const shapes = nodes.map(n => {
+    if (n.round) return svg("g", { class: "node" }, svg("circle", { cx: n.x + n.w / 2, cy: mid, r: n.w / 2 }),
+      n.id === "end" ? svg("circle", { cx: n.x + n.w / 2, cy: mid, r: 4, style: "fill: var(--muted)" }) : null, svg("text", { class: "sub", x: n.x + n.w / 2, y: mid + 24, "text-anchor": "middle" }, placeName(n.id)));
+    const line = (cls, text, dy) => text ? svg("text", { class: cls, x: n.x + 12, y: y + dy }, text) : null;
+    const text = [n.id + (n.id === current ? " (fase atual)" : ""), n.old ? "Não está mais no playbook" : `Modelo ${n.model}`, n.approval ? "Espera a aprovação do usuário ao concluir" : "",
+      n.old ? "" : `Limites: ${[n.max_visits && times(n.max_visits), n.timeout_min && `${n.timeout_min} min`, n.max_budget_usd && usd(n.max_budget_usd)].filter(Boolean).join(" · ")}`,
+      ...n.pauses.map(p => `Pausa, ${(PAUSE[p.kind] || p.kind).toLowerCase()}: ${p.count}`), n.again ? `Repetições: ${n.again}` : "",
+      ...n.links.filter(l => l.to === "pause").map(l => `Pausa em ${l.outcome}: ${l.when}`)].filter(Boolean).join("\n");
+    return mark(svg("g", { class: ["node", n.id === current ? "current" : "", n.old ? "old" : ""].filter(Boolean).join(" ") }, svg("rect", { x: n.x, y, width: n.w, height: H, rx: 8 }),
+      line("name", n.id, 20), line("sub", n.info, 36), line("sub", n.marks, 53)), text, "n:" + n.id);
+  });
+  return canvas(x - GAP + 12, y + H + depth.bottom + 8, `Fases do playbook ${book.id}`, [...drawn, ...shapes]);
+}
+
+function wrap(text, size) {
+  const lines = [""];
+  for (const word of text.split(/\s+/)) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + word.length >= size) lines.push(word); else lines[lines.length - 1] = last ? last + " " + word : word;
+  }
+  return lines;
+}
+
+// Roteador → regras, em ordem de prioridade → playbooks.
+function routeDiagram(group) {
+  const { passages, rules } = group, used = new Set(rules.map(r => r.playbook)), known = new Map(group.playbooks.map(p => [p.id, p]));
+  const ids = [...new Set([...used, ...known.keys(), ...passages.starts.map(s => s.playbook)])].filter(Boolean);
+  const RX = 150, RW = 300, PX = 560, PW = Math.max(200, ...ids.map(id => 28 + 8 * id.length)), PH = 46;
+  const wrapped = rules.map((r, i) => wrap(`${i + 1}. ${r.when}`, 44)), heights = wrapped.map(l => 16 + 16 * l.length);
+  const ruleH = heights.reduce((a, b) => a + b + 14, -14), bookH = ids.length * (PH + 14) - 14, height = Math.max(ruleH, bookH, 40);
+  let y = 8 + (height - Math.max(0, ruleH)) / 2;
+  const ry = heights.map(h => { const top = y; y += h + 14; return top; }), by = new Map(ids.map((id, i) => [id, 8 + (height - bookH) / 2 + i * (PH + 14)]));
+  const mid = 8 + height / 2, curve = (x1, y1, x2, y2) => `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2 - 6} ${y2}`;
+  const kids = [];
+  rules.forEach((r, i) => {
+    const c = ry[i] + heights[i] / 2, n = sumOf(passages.routes.filter(x => x.when === r.when && x.playbook === r.playbook)), cls = n ? "" : "unused", b = by.get(r.playbook) + PH / 2;
+    const text = `Regra ${i + 1} → ${r.playbook}\n${n ? `Escolhida ${times(n)} pelo roteador` : "Ainda não escolhida pelo roteador"}`;
+    kids.push(edge(cls, curve(104, mid, RX, c), [RX, c, "right"], "", null, text), edge(cls, curve(RX + RW, c, PX, b), [PX, b, "right"], n || "", [(RX + RW + PX) / 2, (c + b) / 2 + 4], text));
+  });
+  if (rules.length) kids.push(svg("g", { class: "node" }, svg("rect", { x: 8, y: mid - 18, width: 96, height: 36, rx: 18 }), svg("text", { class: "name", x: 56, y: mid + 5, "text-anchor": "middle" }, "Roteador")));
+  rules.forEach((r, i) => kids.push(svg("g", { class: "node" }, svg("rect", { x: RX, y: ry[i], width: RW, height: heights[i], rx: 8 }),
+    ...wrapped[i].map((line, k) => svg("text", { x: RX + 12, y: ry[i] + 20 + 16 * k }, line)))));
+  for (const id of ids) {
+    const top = by.get(id), book = known.get(id), n = sumOf(passages.starts.filter(s => s.playbook === id));
+    const info = [n ? `${n} ${n === 1 ? "flow iniciado" : "flows iniciados"}` : "nunca executado", book ? "" : "fora da config."].filter(Boolean).join(" · ");
+    const g = mark(svg("g", { class: "node" + (book ? "" : " old"), role: "button" }, svg("rect", { x: PX, y: top, width: PW, height: PH, rx: 8 }),
+      svg("text", { class: "name", x: PX + 12, y: top + 19 }, id), svg("text", { class: "sub", x: PX + 12, y: top + 35 }, info)),
+      [book ? book.name : id, book ? book.phases.map(p => p.id).join(" → ") : "Não está mais na configuração", info, book ? `Limite: ${usd(book.max_cost_usd)}` : "", "Abrir o diagrama das fases"].filter(Boolean).join("\n"), "p:" + id);
+    g.onclick = () => { view.playbook = id; draw(); document.querySelector("#view-flow select")?.focus(); };
+    g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.onclick(); } };
+    kids.push(g);
+  }
+  return canvas(PX + PW + 8, height + 16, "Regras de escolha do playbook", kids);
+}
+
+function drawDiagrams(groups) {
+  const out = [], all = view.playbook === "*";
+  for (const g of groups) {
+    const names = g.projects.map(p => labels.get(p) || p).join(", "), lost = sumOf(g.passages.routes.filter(x => !g.rules.some(r => r.when === x.when && r.playbook === x.playbook)));
+    const only = list => list.filter(x => x.playbook === view.playbook);
+    const mine = { starts: only(g.passages.starts), moves: only(g.passages.moves), pauses: only(g.passages.pauses) };
+    const book = g.playbooks.find(p => p.id === view.playbook), ran = mine.starts.length + mine.moves.length > 0;
+    if (!all && !book && !ran) continue;
+    if (groups.length > 1) out.push(el("h3", "", names), el("div", "muted", g.path));
+    if (g.error) out.push(el("pre", "", g.error));
+    if (all) {
+      if (g.playbooks.length || g.passages.starts.length) out.push(routeDiagram(g));
+      if (lost && !g.error) out.push(el("p", "muted", `Não inclui ${lost} escolha(s) por regras que mudaram ou foram removidas.`));
+    } else out.push(phaseDiagram(book || { id: view.playbook, phases: [] }, mine));
+  }
+  if (!out.length) return [];
+  return [el("h2", "", all ? "Orquestração" : "Passagens pelas fases"), ...out, all ? el("p", "muted", "As regras são avaliadas em ordem. Playbooks definidos à mão contam nos flows, mas não nas setas. Clique em um playbook para ver as fases.") : edgeLegend()];
+}
+
 function drawFlow(m) {
   const ran = m.cells.filter(c => c.playbook && c.phase !== "route");
-  if (!ran.length) return [el("p", "muted", "Nenhum playbook foi executado ainda.")];
-  const names = [...new Set(ran.map(c => c.playbook))].sort();
+  const names = [...new Set([...m.groups.flatMap(g => g.playbooks.map(p => p.id)), ...ran.map(c => c.playbook)])];
   if (!names.includes(view.playbook)) view.playbook = "*";
   const select = el("select", "", ...["*", ...names].map(n => { const o = el("option", "", n === "*" ? "Todos os playbooks" : n); o.value = n; o.selected = n === view.playbook; return o; }));
   select.dataset.key = "select"; select.setAttribute("aria-label", "Playbook");
@@ -287,8 +492,10 @@ function drawFlow(m) {
   const trouble = c => c.returns + c.skipped + c.errors + total(c.pauses);
   rows.sort((a, b) => trouble(b[1]) - trouble(a[1]));
   const count = v => v ? el("td", "warn", v) : "–";
+  const top = [el("div", "bar", select), ...drawDiagrams(m.groups)];
+  if (!scope.length) return [...top, el("p", "muted", view.playbook === "*" ? "Nenhum playbook foi executado ainda." : "Este playbook ainda não foi executado."), badLines(m)];
   return [
-    el("div", "bar", select),
+    ...top,
     el("h2", "", "Onde o fluxo trava, volta ou pula"),
     table(["Fase", "Execuções", "Voltas causadas", "Vezes pulada", "Erros", "Pausas", "Agora parada", "Tempo parado"], rows.map(([p, c]) => {
       const pauses = el("td", total(c.pauses) ? "warn" : "", total(c.pauses) || "–");
@@ -311,7 +518,8 @@ function draw() {
 }
 async function loadMetrics() {
   if (view.tab === "board") return;
-  const asked = project, m = await get("/api/metrics" + query(asked)), key = JSON.stringify(m);
+  const asked = project, [cells, flows] = await Promise.all(["/api/metrics", "/api/flows"].map(p => get(p + query(asked))));
+  const m = { ...cells, ...flows }, key = JSON.stringify([m, [...labels]]);
   if (asked !== project || key === lastMetrics) return;
   lastMetrics = key; view.metrics = m; draw();
 }
@@ -322,7 +530,8 @@ document.querySelector("nav").onkeydown = e => {
   if (step) { show(tabs[(tabs.indexOf(view.tab) + step) % 3]); $("tab-" + view.tab).focus(); }
 };
 function tip(e) {
-  const t = e.target.closest?.("[data-tip]"), box = $("tip");
+  const t = e.target.closest?.("[data-tip]"), box = $("tip"), host = t?.closest("dialog") || document.body;
+  if (box.parentNode !== host) host.append(box);  // o diálogo aberto cobre o resto da página
   box.hidden = !t;
   if (!t) return;
   box.textContent = t.dataset.tip;
