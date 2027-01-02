@@ -38,7 +38,7 @@ Não edite `report.yml`, `metrics.jsonl`, `phases/`, `state.json`, `playbook.jso
 
 ## Qual comando
 
-- `new-task [descrição]`: crie, sem executar nem consultar playbooks.
+- `new-task [descrição]`: siga "Criar" e pare, sem executar. Sem descrição, peça-a ao usuário.
 - `run-task <id>`: execute essa task. O id pode ser só o número. Sem id, mostre as liberadas (`plan`) e pergunte qual; não execute todas.
 - `run-all`: execute todas as liberadas.
 - `resume-task <id> [resposta]`: veja "Retomar". Sem resposta, mostre o motivo da pausa e peça a decisão.
@@ -53,14 +53,15 @@ A pasta de uma task em `done` pode ser apagada: as métricas ficam em `.deleg/me
 
 ## Criar
 
-Não leia o `orchestration.yaml` nem rode `check` ou `route`: o playbook é escolhido só na execução. A task diz **o que** entregar; **como** fazer vem do playbook.
+A task contém somente o que o usuário informou, reescrito de forma mais organizada. Não leia código nem outros arquivos do projeto, não pesquise, não consulte o `orchestration.yaml` nem rode `check` ou `route`. Não acrescente suposições, sugestões, detalhes técnicos nem passos que ele não mencionou.
 
-1. Rode `create` e preencha o README, trocando todos os `<!-- preencher -->`. O executor não vê esta conversa, mas lê os arquivos do projeto. Cada informação aparece uma vez só:
-   - Objetivo: o resultado esperado, em uma ou duas frases.
-   - Contexto: só o que é específico desta task e o executor não descobriria sozinho, como caminhos, decisões, exceções e restrições dadas pelo usuário. Não inclua passo a passo, regras gerais do processo, formato que os arquivos já mostram nem o estado atual deles, que pode mudar até a execução. Se não houver nada, escreva "Nada além do objetivo."
-   - Critérios de aceite: de um a três na maioria das tasks, verificáveis (um comando, um arquivo, um comportamento) e sobre o resultado final. Não repita o Contexto em forma de critério.
-2. Se o usuário explicou como fazer, registre o que ele disse, sem ampliar. Pergunte só se faltar algo que mude o resultado.
-3. Se o usuário indicou um playbook, não o abra: anote-o no Contexto como "Playbook pedido: X", para a execução.
+Não analise dúvidas, ambiguidades ou lacunas nem as pergunte ao usuário: mantenha o que ele disse, sem interpretar nem completar.
+
+Rode `create` e preencha o README, trocando todos os `<!-- preencher -->`. O executor não vê esta conversa: não omita nada do que o usuário informou, e escreva cada informação uma vez só:
+
+- Objetivo: o que o usuário pediu, em uma ou duas frases.
+- Contexto: os demais detalhes que ele deu, como caminhos, decisões, restrições e como fazer. Se ele indicou um playbook, não o abra: anote "Playbook pedido: X". Se não houver nada, escreva "Nada além do objetivo."
+- Critérios de aceite: só os que ele informou. Se não informou nenhum, deixe um único item: "O objetivo foi atendido."
 
 ## Executar
 
