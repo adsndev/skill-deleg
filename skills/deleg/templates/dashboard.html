@@ -35,7 +35,6 @@ h3 { font-size: 13px; margin: 0 0 8px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card strong { display: block; overflow-wrap: anywhere; }
 .card .muted { display: block; overflow-wrap: anywhere; }
-.why { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin: 6px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .badge { font-size: 12px; font-weight: 600; }
 .badge i { font-style: normal; margin-right: 4px; color: var(--c, var(--muted)); }
 dialog { width: min(820px, 94vw); max-height: 88vh; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); padding: 20px 24px; }
@@ -131,20 +130,11 @@ function tick() {
     e.textContent = dur(e.dataset.start.split(",").filter(Boolean).reduce((sum, start) =>
       sum + (Date.now() + clockOffset - Date.parse(start)) / 1000, +(e.dataset.base || 0)));
 }
-const projectTag = t => project ? null : el("span", "muted", "Projeto: " + (labels.get(t.project) || t.project));
 function openTask(project, id) { history.pushState({ project, id }, ""); detail(); }
-function card(t, why) {
-  const b = el("button", "card", badge(t.error ? "invalid" : t.status), el("strong", "", t.title || t.task_id),
-    t.title ? el("span", "muted", t.task_id) : null, projectTag(t), why ? el("span", "why", why) : null);
-  b.dataset.key = (why ? "a:" : "b:") + t.project + "/" + t.task_id;
-  if (!t.error) {
-    const limit = t.flow ? ` · limite ${usd(t.flow.max_cost_usd)}` : "";
-    b.append(el("span", "muted", `${t.playbook || t.models.join(", ") || "Playbook a definir"} · ${usd(t.cost_usd)}${t.runs_with_unknown_cost ? " ou mais" : ""}${limit}`));
-    if (t.flow && ["running", "paused"].includes(t.flow.status)) b.append(el("span", "muted", `Fase ${t.flow.phase} (${t.flow.phases.indexOf(t.flow.phase) + 1} de ${t.flow.phases.length})`));
-    if (t.runs) b.append(el("span", "muted", `${t.runs} ${t.runs === 1 ? "execução" : "execuções"}${t.duration_s ? " · " + dur(t.duration_s) : ""}`));
-    if (t.waiting_on.length) b.append(el("span", "muted", "Aguarda: " + t.waiting_on.join(", ")));
-    if (t.started_at) b.append(el("span", "muted", "Em execução há ", timer(t.started_at)));
-  }
+function card(t, attention) {
+  const b = el("button", "card", el("strong", "", t.title || t.task_id));
+  b.dataset.key = (attention ? "a:" : "b:") + t.project + "/" + t.task_id;
+  if (!t.error) b.append(el("span", "muted", `${t.playbook || "Sem playbook"} · ${usd(t.cost_usd)}${t.runs_with_unknown_cost ? " ou mais" : ""}`));
   b.onclick = () => openTask(t.project, t.task_id);
   return b;
 }
@@ -166,7 +156,7 @@ function render(s) {
   lastBoard = key;
   const focused = document.activeElement?.dataset?.key;
   const sum = s.summary, active = s.tasks.filter(t => t.status === "running"), running = active[0];
-  const attention = [...s.invalid.map(t => card(t, t.error)), ...s.tasks.filter(t => t.attention).map(t => card(t, t.attention))];
+  const attention = [...s.invalid.map(t => card(t, true)), ...s.tasks.filter(t => t.attention).map(t => card(t, true))];
   $("tiles").replaceChildren(
     tile("Custo total", usd(sum.cost_usd), sum.runs_with_unknown_cost ? `⚠ Subestimado: ${sum.runs_with_unknown_cost} execução(ões) sem custo conhecido` : sum.removed_tasks ? `Inclui ${usd(sum.removed_cost_usd)} de ${sum.removed_tasks} task(s) removida(s)` : "Estimativa, sem a sessão orquestradora"),
     tile("Concluídas", `${sum.done} de ${sum.total}`, s.invalid.length ? `mais ${s.invalid.length} com README ilegível` : ""),
