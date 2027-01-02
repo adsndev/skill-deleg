@@ -92,7 +92,7 @@ td.warn { font-weight: 600; }
 </style>
 </head>
 <body>
-<header><h1>Tasks</h1><label class="filter">Projeto <select id="projects"><option value="">Todos os projetos</option></select></label><span class="muted" id="path"></span><span class="muted" id="updated"></span></header>
+<header><h1>Tasks</h1><label class="filter">Projeto <select id="projects"></select></label><span class="muted" id="path"></span><span class="muted" id="updated"></span></header>
 <main>
   <div id="error" role="alert" hidden></div>
   <section class="tiles" id="tiles" aria-label="Resumo"></section>
@@ -120,7 +120,7 @@ const COLUMNS = { todo: "To do", doing: "Doing", done: "Done" };
 const STATUS = { pending: ["○", "Pendente"], running: ["▶", "Executando", "accent"], review: ["◆", "Revisar", "warning"],
   done: ["✓", "Concluída", "good"], failed: ["✕", "Falhou", "critical"], blocked: ["■", "Bloqueada", "serious"],
   invalid: ["!", "Inválida", "critical"] };
-// Filtro de projeto: caminho, ou "" para todos. Fica no navegador, fora da URL.
+// Projeto selecionado: o caminho, ou "" se não há nenhum. Fica no navegador, fora da URL.
 let project = localStorage.getItem("project") || "", labels = new Map();
 let lastBoard = "", lastDetail = "", clockOffset = 0;
 
@@ -167,7 +167,7 @@ function agentNote(t) {
 }
 
 function render(s) {
-  document.title = `${project ? labels.get(project) : "Todos os projetos"} · tasks`;
+  document.title = project ? `${labels.get(project)} · tasks` : "Tasks";
   $("path").textContent = project;
   $("updated").textContent = "Atualizado " + when(s.updated_at);
   clockOffset = Date.parse(s.updated_at) - Date.now();
@@ -553,8 +553,8 @@ async function loadProjects() {
   if (key === lastProjects) return;  // recriar as opções fecharia a lista aberta
   lastProjects = key;
   labels = new Map(projects.map(p => [p.path, projects.some(q => q !== p && q.name === p.name) ? `${p.name} (${p.path})` : p.name]));
-  $("projects").replaceChildren(...[["", "Todos os projetos"], ...labels].map(([path, name]) => { const o = el("option", "", name); o.value = path; return o; }));
-  if (!labels.has(project)) project = "";  // o projeto filtrado sumiu
+  $("projects").replaceChildren(...[...labels].map(([path, name]) => { const o = el("option", "", name); o.value = path; return o; }));
+  if (!labels.has(project)) project = projects[0]?.path || "";  // sem escolha válida, o primeiro
   $("projects").value = project;
 }
 $("projects").onchange = e => {

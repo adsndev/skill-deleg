@@ -7,6 +7,7 @@ import argparse
 import errno
 import json
 import sys
+import unicodedata
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +30,12 @@ HEADERS = {
                                "script-src 'unsafe-inline'; connect-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 }
+
+
+def name_order(project):
+    """Ordem alfabética pelo nome, sem diferenciar maiúsculas nem acentos; o caminho desempata."""
+    name = unicodedata.normalize("NFKD", project["name"].casefold())
+    return "".join(c for c in name if not unicodedata.combining(c)), project["path"]
 
 
 def lock_held(store, proc_locks="/proc/locks"):
@@ -236,8 +243,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/":
                 return self.reply(200, PAGE.read_bytes(), "text/html")
             if path == "/api/projects":
-                return self.reply(200, {"app": APP, "projects": [
-                    {"path": p, "name": Path(p).name} for p in self.server.projects()]})
+                projects = [{"path": p, "name": Path(p).name} for p in self.server.projects()]
+                return self.reply(200, {"app": APP, "projects": sorted(projects, key=name_order)})
             # Sem ?project=, estado e métricas somam todos os projetos.
             stores = self.server.pick(parse_qs(url.query).get("project", [None])[0])
             if stores is None:

@@ -193,6 +193,15 @@ class T(unittest.TestCase):
         self.assertEqual(self.get("/api/state" + self.of(other))[0], 404)
         self.assertEqual(self.paths(), [str(self.store.project)])
 
+    def test_projects_are_listed_alphabetically(self):
+        for name in ("beta", "zeta", "Árvore", "Casa"):
+            task.register(self.other(name))
+        names = [p["name"] for p in json.loads(self.get("/api/projects")[1])["projects"]]
+        self.assertEqual(names, ["Árvore", "beta", "Casa", "zeta"])
+
+    def test_selector_has_no_all_projects_option(self):
+        self.assertNotIn("Todos os projetos", self.get("/")[1])
+
     def test_all_projects_are_summed(self):
         other = self.other()
         task.register(other)
